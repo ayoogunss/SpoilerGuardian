@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: SpoilerShield
+
+server:
+  address: 127.0.0.1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: false
