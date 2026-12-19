@@ -1,0 +1,73 @@
+* { box-sizing: border-box }
+:root {
+  --ink: #160e19;
+  --orange: #ff955b;
+  --pink: #ff78ac;
+  --muted: #e3cfd6;
+  --border: #ffd7d32e;
+  --display: 'Barlow Condensed', Impact, sans-serif;
+  --inset: max(6%, (100% - 1240px) / 2);
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: var(--ink);
+  color: #fff1d6;
+  color-scheme: dark;
+}
+body, p, h1, h2, ul { margin: 0 }
+header, .brand, .connection, li, .primary, .label { display: flex; align-items: center }
+header { padding: 0 var(--inset); min-height: 74px; justify-content: space-between; border-bottom: 1px solid var(--border) }
+.brand, h1 { font-family: var(--display); font-style: italic; font-weight: 900; text-transform: uppercase }
+.brand { font-size: 28px; letter-spacing: -.025em; gap: 9px }
+em { color: var(--orange) }
+.connection { gap: 9px; font-size: 14px; color: var(--muted) }
+.connection span { width: 8px; height: 8px; border-radius: 50%; background: #ffd39c }
+.connection .online { background: var(--pink); box-shadow: 0 0 12px #ff659b99 }
+.connection .offline { background: var(--orange) }
+button { cursor: pointer; font: inherit; color: inherit; background: none; border: none }
+.connection button { text-decoration: underline; padding: 10px 0 }
+button:focus-visible { outline: 3px solid #ffe29c; outline-offset: 5px }
+.hero { position: relative; isolation: isolate; text-align: center; padding: min(24vw, 440px) 5% 46px }
+.banner, .hero::after { position: absolute; inset: 0; width: 100%; height: min(37vw, 680px); z-index: -1 }
+.banner { object-fit: cover; object-position: center 36% }
+.hero::after { content: ''; background: linear-gradient(transparent 35%, #160e1966 55%, #160e19e8 81%, var(--ink)) }
+.label { text-transform: uppercase; font: bold 12px/1.4 monospace; letter-spacing: .18em; gap: 14px; justify-content: center }
+.label::before, .label::after { content: ''; width: 38px; height: 3px; background: linear-gradient(110deg, var(--orange) 40%, var(--pink)) }
+h1 { font-size: clamp(56px, 7.7vw, 128px); line-height: 1; letter-spacing: -.025em; margin: 10px 0 20px; filter: drop-shadow(0 4px #772747) }
+h1 em { background: linear-gradient(110deg, #ffab53, #ff6d89 58%, #ff7ebd); background-clip: text; color: transparent; padding-right: .12em }
+.intro, dialog p:not(.label) { color: var(--muted); font-size: 18px; line-height: 1.55 }
+.intro { max-width: 540px; margin: auto; text-wrap: balance }
+.primary { gap: 24px; margin: 26px auto 0; border-radius: 9px; background: linear-gradient(115deg, #ffad5f, #ff829a); color: var(--ink); padding: 0 24px; height: 50px; font-weight: 750; box-shadow: 0 4px #9b395b }
+.primary:hover { filter: brightness(1.1) }
+.primary span { font-size: 23px }
+ul { margin-inline: var(--inset); border-top: 1px solid var(--border); list-style: none; padding: 38px 0; display: grid; grid-template-columns: 1fr 1fr 1.08fr }
+li { gap: 18px }
+li + li { border-left: 1px solid var(--border); padding-left: 3vw }
+li svg { flex: none; fill: none; stroke: var(--orange); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+li:nth-child(2) svg { stroke: #ff8682 }
+li:last-child svg { stroke: var(--pink) }
+h2 { font-size: 18px; letter-spacing: -.025em }
+li p { font-size: 15px; color: var(--muted); margin-top: 7px; line-height: 1.4 }
+dialog { width: min(90vw, 480px); padding: 34px; border: 1px solid var(--border); border-radius: 20px; background: #2c1928; color: inherit }
+dialog::backdrop { background: #110612dc }
+dialog h2 { font-size: 29px; margin-top: 22px }
+dialog p:not(.label) { font-size: 17px; margin-top: 18px }
+@media (max-width: 950px) {
+  li { gap: 12px; padding-right: 10px }
+  li + li { padding-left: 2vw }
+}
+@media (max-width: 760px) {
+  header { min-height: 64px }
+  .brand { font-size: 21px; gap: 6px }
+  .brand img { width: 25px }
+  .connection { font-size: 12px; gap: 5px; flex-wrap: wrap; justify-content: end }
+  .hero { padding: 47vw 5% 38px }
+  .banner, .hero::after { height: 58vw }
+  .hero::after { background: linear-gradient(transparent 48%, var(--ink) 99%) }
+  .label { font-size: 11px; gap: 9px }
+  h1 { font-size: min(14vw, 86px); margin: 14px 0 18px }
+  h1 em { display: block }
+  .intro { font-size: 16px }
+  .primary { margin-top: 22px }
+  ul { grid-template-columns: 1fr; gap: 26px; padding: 30px 0 44px }
+  li, li + li { border: none; padding: 0; gap: 18px }
+  li p { margin-top: 4px }
+}

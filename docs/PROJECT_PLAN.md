@@ -4,7 +4,7 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 1 checkpoint 4 complete. Wait for confirmation before the React and TypeScript checkpoint. Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
+Day 1 complete. Wait for confirmation before starting Day 2 authentication. Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
 
 - [x] Inspect the empty VS Code workspace and initialize Git on main.
 - [x] Check tool availability and document the project conventions.
@@ -15,8 +15,14 @@ Day 1 checkpoint 4 complete. Wait for confirmation before the React and TypeScri
 - [x] Configure local PostgreSQL with Compose, a health check, ignored local credentials and .env.example.
 - [x] Configure restricted application access and Spring Data JPA.
 - [x] Configure Flyway with separate schema permissions. Verify V1 on empty schema and on restart.
-- [ ] Scaffold React and TypeScript with Vite. Verify production build and a browser request to backend health.
-- [ ] Document exact versions, commands and results before closing Day 1.
+- [x] Scaffold React and TypeScript with Vite. Verify production build and a browser request to backend health.
+- [x] Document exact versions, commands and results before closing Day 1.
+
+### Checkpoint 5 frontend verification
+
+React and React DOM 19.3.1, TypeScript 7.1.2, Vite 8.4.4 and plugin-react 6.3.1 with Node 24.24.0 and npm 11.21.3. The frontend lockfile pins resolved versions. Follow README for startup. The same-origin Vite proxy exposes only the two public routes during development. Deployments need equivalent routing. The split banner uses original generated live-action and anime artwork, with a retro orange and pink theme and locally bundled Barlow Condensed. Vite polls for edits on the Windows C drive under WSL after native file events missed a layout update. Rechecked banner decoding and screenshots on mobile and desktop. No spoiler policy is implemented in the browser.
+
+On 2026-12-19, npm run build passed strict TypeScript checks and bundled the app. A temporary Playwright script in WSL Chromium verified HTTP 200 from both proxied routes, the dialog and horizontal fit at 1440, 1024, 390 and 320 pixels, keyboard dismissal, and recovery after a simulated health 503. These manual-session checks are outside the eight committed backend tests.
 
 ### Checkpoint 4 database setup
 

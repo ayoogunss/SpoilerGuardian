@@ -4,7 +4,7 @@ A planned community for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 1. The Java backend serves two public endpoints. The backend connects to PostgreSQL in Docker through Spring Data JPA. Flyway creates the users table. Registration and the React client are upcoming steps. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 1 complete. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. The React preview checks two public Spring Boot endpoints. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. Registration, viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -35,6 +35,21 @@ The server listens on the loopback interface. Open the links below or use curl i
 | [/actuator/health](http://127.0.0.1:8080/actuator/health) | `{"status":"UP"}` | Check application health without exposing details |
 
 Run `./mvnw test` in backend with the database running and both passwords exported. The tests start Spring Boot on a random port and verify both HTTP responses and the PostgreSQL login’s privileges.
+
+## Run the frontend
+
+Leave the backend running. In a second WSL terminal from the repository root, use Node 24 and npm.
+
+```bash
+cd frontend
+npm ci
+npm run build
+npm run dev
+```
+
+Open [the local preview](http://127.0.0.1:5173). On page load, Vite proxies GET requests for `/api/about` and `/actuator/health` to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. No accounts or viewing records are created.
+
+To check recovery, block the health request in browser developer tools, reload, unblock it and select **Retry**. Confirm the status returns to online. Use Escape to close the example dialog. The production build writes static files to `frontend/dist`. A deployed server will need to route both API paths to Spring Boot.
 
 ## Local PostgreSQL
 

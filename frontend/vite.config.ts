@@ -1,0 +1,16 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    host: '127.0.0.1',
+    strictPort: true,
+    // Windows-mounted WSL workspaces can miss native file change events.
+    watch: import.meta.url.startsWith("file:///mnt/c/") ? { usePolling: true, interval: 500 } : undefined,
+    proxy: {
+      '^/api/about$': 'http://127.0.0.1:8080',
+      '^/actuator/health$': 'http://127.0.0.1:8080',
+    },
+  },
+})
