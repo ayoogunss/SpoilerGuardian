@@ -4,7 +4,7 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 1 checkpoint 3 complete on 2026-12-19. Wait for confirmation before checkpoint 4 (PostgreSQL and Flyway). Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
+Day 1 checkpoint 4 in progress. Compose setup verified. Wait for confirmation before wiring Spring Boot to PostgreSQL. Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
 
 - [x] Inspect the empty VS Code workspace and initialize Git on main.
 - [x] Check tool availability and document the project conventions.
@@ -12,9 +12,14 @@ Day 1 checkpoint 3 complete on 2026-12-19. Wait for confirmation before checkpoi
 - [x] Install Docker Desktop for the Windows user and verify Windows CLI and Compose versions.
 - [x] Verify Docker engine and Compose in Ubuntu with docker info, docker compose version and a disposable hello-world container.
 - [x] Generate backend with Maven Wrapper and Spring Boot. Verify compilation, tests and HTTP health.
-- [ ] Configure local PostgreSQL with Compose, a health check, ignored local credentials and .env.example. Verify a first Flyway migration on a fresh database and a clean restart.
+- [x] Configure local PostgreSQL with Compose, a health check, ignored local credentials and .env.example.
+- [ ] Configure restricted application access, Spring Data JPA and Flyway. Write the first SQL migration with the student and verify fresh startup and restart.
 - [ ] Scaffold React and TypeScript with Vite. Verify production build and a browser request to backend health.
 - [ ] Document exact versions, commands and results before closing Day 1.
+
+### Checkpoint 4 database setup
+
+PostgreSQL 16.16 (official bookworm image) runs in Compose service db with a named volume. The host uses 127.0.0.1:5433 to avoid the existing PostgreSQL cluster on 5432. Compose v5.8.1 validated the configuration and rejected an empty password. Docker reported healthy. SQL over TCP from WSL and inside the container returned spoilerguardian. Invalid TCP password rejected. Zero public tables before migrations. Local postgres is the bootstrap administrator. No Java database connection yet. See README for commands.
 
 ### Checkpoint 3 verification
 

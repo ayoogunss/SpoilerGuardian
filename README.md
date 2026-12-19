@@ -4,7 +4,7 @@ A planned community for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 1. The Java backend serves two public endpoints. PostgreSQL and the React client are planned. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 1. The Java backend serves two public endpoints. PostgreSQL runs separately in Docker. Connecting Spring Boot to the database and building the React client are upcoming steps. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -24,6 +24,21 @@ The server listens on the loopback interface. Open the links below or use curl i
 | [/actuator/health](http://127.0.0.1:8080/actuator/health) | `{"status":"UP"}` | Check application health without exposing details |
 
 Run `./mvnw test` in backend for the HTTP integration tests. They launch Spring Boot on a random port, so the development server can stay running.
+
+## Local PostgreSQL
+
+Use Docker Desktop with WSL integration, Compose and OpenSSL. From the repository root, generate a local password once. Skip the first command if you already have a populated `.env`. The example file documents the required variable and leaves it blank.
+
+```bash
+(set -C; umask 077; openssl rand -hex 32 | sed 's/^/POSTGRES_PASSWORD=/' > .env)
+docker compose up -d --wait db
+docker compose ps
+docker compose exec db psql -U postgres -d spoilerguardian -c 'SELECT current_database();'
+```
+
+The host connects to `127.0.0.1:5433`. Inside Docker, PostgreSQL listens on 5432. The `postgres` account is for local administration. Use a separate, restricted role when connecting the application. Keep `.env` private. Git ignores it, but cloud sync tools may still copy it.
+
+Use `docker compose stop db` to stop the database and repeat the start command to resume. The named volume keeps data across container replacements. PostgreSQL reads the initial password when the volume is empty. Editing `.env` alone won't change an existing database password.
 
 ## Development tools
 
