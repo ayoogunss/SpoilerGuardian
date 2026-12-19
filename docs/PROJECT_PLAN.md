@@ -4,7 +4,7 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 1 checkpoint 4 in progress. Compose setup verified. Wait for confirmation before wiring Spring Boot to PostgreSQL. Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
+Day 1 checkpoint 4 complete. Wait for confirmation before the React and TypeScript checkpoint. Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
 
 - [x] Inspect the empty VS Code workspace and initialize Git on main.
 - [x] Check tool availability and document the project conventions.
@@ -13,13 +13,22 @@ Day 1 checkpoint 4 in progress. Compose setup verified. Wait for confirmation be
 - [x] Verify Docker engine and Compose in Ubuntu with docker info, docker compose version and a disposable hello-world container.
 - [x] Generate backend with Maven Wrapper and Spring Boot. Verify compilation, tests and HTTP health.
 - [x] Configure local PostgreSQL with Compose, a health check, ignored local credentials and .env.example.
-- [ ] Configure restricted application access, Spring Data JPA and Flyway. Write the first SQL migration with the student and verify fresh startup and restart.
+- [x] Configure restricted application access and Spring Data JPA.
+- [x] Configure Flyway with separate schema permissions. Verify V1 on empty schema and on restart.
 - [ ] Scaffold React and TypeScript with Vite. Verify production build and a browser request to backend health.
 - [ ] Document exact versions, commands and results before closing Day 1.
 
 ### Checkpoint 4 database setup
 
-PostgreSQL 16.16 (official bookworm image) runs in Compose service db with a named volume. The host uses 127.0.0.1:5433 to avoid the existing PostgreSQL cluster on 5432. Compose v5.8.1 validated the configuration and rejected an empty password. Docker reported healthy. SQL over TCP from WSL and inside the container returned spoilerguardian. Invalid TCP password rejected. Zero public tables before migrations. Local postgres is the bootstrap administrator. No Java database connection yet. See README for commands.
+PostgreSQL 16.16 (official bookworm image) runs in Compose service db with a named volume. The host uses 127.0.0.1:5433 to avoid the existing PostgreSQL cluster on 5432. Compose v5.8.1 validated the configuration and rejected an empty password. Docker reported healthy. SQL over TCP from WSL and inside the container returned spoilerguardian. Invalid TCP password rejected. Zero public tables before migrations. Local postgres is the bootstrap administrator. See README for commands.
+
+Checkpoint 4B adds Spring Data JPA with PostgreSQL JDBC 42.7.15. Use scripts/setup-db.sh and export APP_DB_PASSWORD and MIGRATION_DB_PASSWORD from the ignored .env. Hibernate validates mappings and open-in-view is off. No JPA entities yet. Flyway owns the tables it creates. Never pass the postgres administrator password to the API.
+
+Verified two consecutive setup runs. All four integration tests passed against PostgreSQL, including the JPA check for guardian_app identity, administrator flags and database/public schema creation permissions. The initial packaging attempt failed replacing the existing JAR on the Windows mount after the tests passed. Stopping the previous server and running `./mvnw clean verify` succeeded. Both live endpoints returned 200 and pg_stat_activity showed 10 JDBC connections as guardian_app.
+
+Checkpoint 4C verified Flyway 12.11.0 on PostgreSQL 16.16. V1 creates users with case-insensitive username and email uniqueness, default USER role and a timestamp trigger. Only guardian_migrator can create tables among the two logins. The local backend receives both credentials. Separate migration execution from the web process before deployment. Future migrations must use new versions.
+
+On 2026-12-19, clean verify passed 8 tests (3 HTTP, 5 database). V1 applied once to an empty public schema. Startup of the packaged JAR validated and skipped V1. Confirmed one successful history row, zero users after test rollbacks and HTTP 200 health.
 
 ### Checkpoint 3 verification
 

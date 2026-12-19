@@ -2,6 +2,20 @@ spring:
   application:
     name: SpoilerGuardian
 
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5433/spoilerguardian
+    username: guardian_app
+    password: ${APP_DB_PASSWORD}
+  flyway:
+    user: guardian_migrator
+    password: ${MIGRATION_DB_PASSWORD}
+    default-schema: public
+    validate-migration-naming: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
 server:
   address: 127.0.0.1
 
