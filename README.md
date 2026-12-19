@@ -1,4 +1,4 @@
-# SpoilerShield
+# SpoilerGuardian
 
 A planned community for TV and anime fans to discover shows, track episodes and discuss what they have seen. The server will use each viewer's history to decide which discussions they can read.
 
@@ -13,14 +13,14 @@ From the repository root in WSL, use JDK 21 and the included Maven Wrapper. The 
 ```bash
 cd backend
 ./mvnw verify
-java -jar target/spoilershield-0.0.1-SNAPSHOT.jar
+java -jar target/spoilerguardian-0.0.1-SNAPSHOT.jar
 ```
 
 The server listens on the loopback interface. Open the links below or use curl in another terminal. Stop the process with Ctrl+C before starting a second instance on the same port.
 
 | GET endpoint | Expected HTTP 200 response | Purpose |
 | --- | --- | --- |
-| [/api/about](http://127.0.0.1:8080/api/about) | `{"name":"SpoilerShield"}` | Return the configured public application name |
+| [/api/about](http://127.0.0.1:8080/api/about) | `{"name":"SpoilerGuardian"}` | Return the configured public application name |
 | [/actuator/health](http://127.0.0.1:8080/actuator/health) | `{"status":"UP"}` | Check application health without exposing details |
 
 Run `./mvnw test` in backend for the HTTP integration tests. They launch Spring Boot on a random port, so the development server can stay running.

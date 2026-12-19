@@ -10,10 +10,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.spoilershield</groupId>
-    <artifactId>spoilershield</artifactId>
+    <groupId>com.spoilerguardian</groupId>
+    <artifactId>spoilerguardian</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>SpoilerShield</name>
+    <name>SpoilerGuardian</name>
 
     <properties>
         <java.version>21</java.version>

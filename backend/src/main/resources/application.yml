@@ -1,6 +1,6 @@
 spring:
   application:
-    name: SpoilerShield
+    name: SpoilerGuardian
 
 server:
   address: 127.0.0.1

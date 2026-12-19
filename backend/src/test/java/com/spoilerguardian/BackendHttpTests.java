@@ -1,4 +1,4 @@
-package com.spoilershield;
+package com.spoilerguardian;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -25,7 +25,7 @@ class BackendHttpTests {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type").orElseThrow())
                 .startsWith("application/json");
-        assertEquals("{\"name\":\"SpoilerShield\"}", response.body(), true);
+        assertEquals("{\"name\":\"SpoilerGuardian\"}", response.body(), true);
     }
 
     @Test

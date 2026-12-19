@@ -1,10 +1,10 @@
-# SpoilerShield project plan
+# SpoilerGuardian project plan
 
 Build a portfolio project for Summer 2027 software engineering internships. Aim for roughly 80% engineering and 20% data or classification work. Prioritize a reliable core within the estimated 40–60 hours. Scope covers discovery, progress and community discussion. Video streaming is out of scope.
 
 ## Resume here
 
-Day 1 checkpoint 3 complete on 2026-12-19. Wait for confirmation before checkpoint 4 (PostgreSQL and Flyway). Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The application name is SpoilerShield.
+Day 1 checkpoint 3 complete on 2026-12-19. Wait for confirmation before checkpoint 4 (PostgreSQL and Flyway). Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
 
 - [x] Inspect the empty VS Code workspace and initialize Git on main.
 - [x] Check tool availability and document the project conventions.
@@ -39,7 +39,7 @@ Java 21 meets [Spring Boot requirements](https://docs.spring.io/spring-boot/syst
 Use one Spring Boot process so progress, authorization and discussion writes can share transactions. Keep background jobs in-process initially. Split a worker only if load or isolation warrants it.
 
 - React and TypeScript client → REST controllers → domain services and access policies → Spring Data JPA → PostgreSQL. Add Redis for public metadata and real-time event distribution later.
-- Packages under com.spoilershield cover auth, user, show, episode, watchlist, progress, discussion, spoiler, notification, processing, config and exception. Create each when needed.
+- Packages under com.spoilerguardian cover auth, user, show, episode, watchlist, progress, discussion, spoiler, notification, processing, config and exception. Create each when needed.
 - A show has seasons and each season has episodes. Users link to shows through unique watchlist entries and to episodes through unique watched records. Explicit episode membership handles gaps across seasons without assuming a highest watched number.
 - Episodes own discussions. Users author posts and comments. Reactions link users to content with uniqueness constraints. Add reports, recipient notifications and classification jobs tied to content revisions. Use foreign keys, checks and query-driven indexes. Document final cardinality in the ERD.
 - Require all relevant episodes watched or explicitly revealed by that viewer. Deny uncertain classifications. Decide reveal lifetime and prerequisites before coding. Edits invalidate prior classification. Keep the policy independent of classifier confidence. Prefer safe WebSocket references followed by authorized reads.

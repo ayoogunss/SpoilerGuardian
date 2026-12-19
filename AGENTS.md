@@ -1,4 +1,4 @@
-# Working on SpoilerShield
+# Working on SpoilerGuardian
 
 Read README.md and docs/PROJECT_PLAN.md first. The plan tracks the current checkpoint, decisions, pending work and verification. Update it after each milestone and keep README setup instructions runnable.
 
@@ -11,7 +11,7 @@ Read README.md and docs/PROJECT_PLAN.md first. The plan tracks the current check
 
 ## Engineering conventions
 
-- Use a Java 21 Spring Boot modular monolith under backend/src/main/java/com/spoilershield. Group by domain. Controllers handle HTTP and DTOs, services own business rules and transactions, repositories handle persistence. Keep JPA entities internal.
+- Use a Java 21 Spring Boot modular monolith under backend/src/main/java/com/spoilerguardian. Group by domain. Controllers handle HTTP and DTOs, services own business rules and transactions, repositories handle persistence. Keep JPA entities internal.
 - Use Flyway migrations, database constraints and schema validation. Never rely on automatic schema updates in production. Test PostgreSQL-specific behavior against PostgreSQL.
 - Keep React and TypeScript under frontend. Use accessible controls, responsive layouts and explicit loading, empty, success and error states.
 - Enforce ownership and spoiler checks on the server for every delivery path. Use authenticated identity, never a client-supplied owner. Protect uncertain content by default. Recheck edits. Keep private content out of shared caches, logs and broadcasts.
