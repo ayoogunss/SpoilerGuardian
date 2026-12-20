@@ -4,7 +4,7 @@ A planned community for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 2 authentication is implemented. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 3 is in progress. Authentication is implemented and the catalog supports optional show imports. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -122,6 +122,44 @@ docker compose exec db psql -U postgres -d spoilerguardian -c 'SELECT version, d
 ```
 
 Usernames and emails preserve spelling and are unique ignoring case. PostgreSQL assigns IDs, defaults new accounts to USER and maintains timestamps. The application can read users and write username, email and password_hash. Role changes require separate authorization and database privileges. For deployment, run migrations separately so the web process does not need migration credentials.
+
+## TV catalog
+
+[V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. Catalog endpoints and the discovery UI are pending.
+
+For a live import, follow the backend setup above and replace the server launch command with this one from `backend`.
+
+```bash
+java -jar target/spoilerguardian-0.0.1-SNAPSHOT.jar --catalog.import-demo=true
+```
+
+Look for an imported or skipped message for each TVmaze ID. The server stays running. A repeat import refreshes the title, plain-text summary, premiere date, attribution URL and genre links together while preserving the local ID. Missing optional fields become null or an empty genre list. Normal startup makes no provider requests.
+
+Each show uses three requests covering show details, seasons and [episodes including specials](https://www.tvmaze.com/api#show-episode-list). The importer stores season and episode numbers, titles and dates. It skips episode summaries. It commits each show and its children together. Missing rows in later responses are retained to preserve links to future viewing history. Conflicting parent assignments skip the show and require review.
+
+The client uses a 3-second connection timeout and a 5-second read timeout. On HTTP 429 the running client pauses requests for at least 10 seconds or a longer numeric Retry-After delay. Failed requests leave stored shows intact. Retry manually after the delay. There is no automatic retry or public import endpoint.
+
+Check the saved catalog from the repository root after importing.
+
+```bash
+docker compose exec db psql -U postgres -d spoilerguardian -c "
+  SELECT sh.title, count(DISTINCT s.id) AS seasons, count(e.id) AS episodes
+  FROM shows sh LEFT JOIN seasons s ON s.show_id = sh.id
+  LEFT JOIN episodes e ON e.season_id = s.id
+  GROUP BY sh.id ORDER BY sh.title;"
+```
+
+```mermaid
+erDiagram
+    SHOWS ||--o{ SEASONS : contains
+    SEASONS ||--o{ EPISODES : contains
+    SHOWS ||--o{ SHOW_GENRES : has
+    GENRES ||--o{ SHOW_GENRES : describes
+```
+
+Local IDs identify records inside SpoilerGuardian. Unique TVmaze IDs distinguish shows that share a title and prevent repeat imports from creating duplicates. Episode numbers are unique within a season. Unnumbered specials can coexist because each has its own external ID. Titles, summaries and dates may be missing from episode metadata.
+
+[TVmaze API licensing](https://www.tvmaze.com/api#licensing) requires attribution and compliance with ShareAlike for covered data. The importer retains the source URL for each show and converts HTML summaries to text with jsoup. Render summaries as text. Link to the source when displaying data, include the applicable license and identify changes. Confirm artwork permissions separately before displaying posters.
 
 ## Development tools
 
