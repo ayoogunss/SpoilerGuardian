@@ -1,3 +1,4 @@
+import AccountControls from './auth/AccountControls'
 import { useRef } from 'react'
 import Connection from './Connection'
 
@@ -16,7 +17,7 @@ export default function App() {
     <>
       <header>
         <div className="brand"><img width="34" height="38" src="/shield.svg" alt="" /><span>Spoiler<em>Guardian</em></span></div>
-        <Connection />
+        <AccountControls />
       </header>
       <main>
         <section className="hero">
@@ -39,6 +40,7 @@ export default function App() {
           ))}
         </ul>
       </main>
+      <footer><Connection /></footer>
       <dialog ref={dialog} aria-labelledby="example">
         <p className="label">Planned feature</p>
         <h2 id="example">Skipped an episode?</h2>

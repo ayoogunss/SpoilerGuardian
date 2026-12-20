@@ -36,8 +36,8 @@ class BackendHttpTests {
     }
 
     @Test
-    void environmentEndpointIsNotExposed() throws Exception {
-        assertThat(get("/actuator/env").statusCode()).isEqualTo(404);
+    void environmentEndpointRejectsAnonymousRequests() throws Exception {
+        assertThat(get("/actuator/env").statusCode()).isEqualTo(401);
     }
 
     private HttpResponse<String> get(String path) throws Exception {

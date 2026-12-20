@@ -4,7 +4,44 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 1 complete. Wait for confirmation before starting Day 2 authentication. Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
+Day 2 authentication was developed on `authentication` from Day 1 commit `8baaecd`. After the authentication PR merges, sync local `main` and wait for confirmation before starting Day 3 on a new `show-catalog` branch.
+
+- [x] Create and switch to `authentication`.
+- [x] 2A. Map the V1 users table and verify repository operations on PostgreSQL.
+- [x] 2B. Implement registration DTOs. Validate inputs, hash passwords, handle duplicate registrations and test POST /api/auth/register.
+- [x] 2C. Implement login, Spring Security, protected routes and JWT lifecycle. Test expiry, refresh rotation, revocation and authorization.
+- [x] 2D. Connect registration and login to React. Verify the complete flow and document the API.
+- [x] Review the Day 2 changes and rerun the backend tests, frontend tests and production build.
+
+### Day 2 checkpoint 2D
+
+Account UI complete. Day 2 regression check passed 23 Maven tests, three Node tests and the frontend production build.
+
+React uses native dialogs, a protected profile lookup and in-memory credentials. Reload requires login. The client rotates tokens before expiry and waits for any pending refresh before logout. Vite proxies the five auth routes. A lost refresh response ends the browser session without retrying the spent token.
+
+On 2026-12-19 npm run build and three Node session tests passed. The prior backend run passed 23 Maven tests. A temporary Chromium check used the packaged JAR and a disposable PostgreSQL 16 cluster. It verified client validation, password visibility, signup, invalid and valid login, profile, automatic renewal using a fast-forwarded browser clock, logout, duplicate signup, reload and empty browser storage. Fixed a 1px header overflow and verified 320px and 390px layouts. The browser check is separate from the repeatable test count.
+
+### Day 2 checkpoint 2C
+
+Backend authentication verified on the local authentication branch. V2 adds user-owned sessions and refresh token digests. SecurityConfig uses an explicit route allowlist. Unauthenticated /actuator/env now returns 401. Ten-minute HS256 JWTs identify the account and session. Each authenticated request checks PostgreSQL for revocation. Seven-day sessions use 32-byte random refresh tokens stored only as SHA-256 digests. A row lock serializes rotation per session. Reuse revokes the whole session. Logout affects only the current session.
+
+On 2026-12-19, Maven verify passed 23 tests including six new login and token tests. A separate one-off check ran the packaged JAR and a temporary PostgreSQL 16 cluster on loopback with both migrations. Two simultaneous identical signups yielded 201 and 409. After login and a successful /me, two simultaneous requests with one refresh token yielded 200 and 401. The replacement access and refresh tokens both failed with 401 after replay. This was a functional check, not a load benchmark.
+
+Local signing key is ephemeral per process. Before deployment, plan managed keys, expired session cleanup and abuse protection. Revisit CSRF if introducing cookie credentials. Test role policies when privileged routes are added.
+
+### Day 2 checkpoint 2B
+
+Registration complete locally. The README documents POST /api/auth/register. The endpoint accepts only username, email and password and returns ID and username. Jackson rejects unknown request properties globally. Spring Security Crypto encodes passwords with a versioned PBKDF2-HMAC-SHA256 configuration (600,000 iterations and 16-byte random salt). Use the same PasswordEncoder.matches for login. PostgreSQL INSERT ON CONFLICT DO NOTHING RETURNING id handles both unique indexes after hashing, keeping password work outside the database transaction.
+
+Maven verify passed 17 tests on 2026-12-19. Five new MockMvc tests use PostgreSQL and rolled-back transactions. Initial valid-case fixtures had UUID hyphens, corrected before the passing run. Duplicate attempts tested sequentially. Rate limits, account enumeration review and credential checks for compromised passwords remain before public rollout.
+
+### Day 2 checkpoint 2A
+
+2026-12-19. Maven Wrapper verify passed 12 tests (3 HTTP, 5 PostgreSQL access and constraints, 4 new user tests). Flyway validated V1 without changes. The User entity reads database-generated ID, role and timestamps. UserRepository queries match the lower-case indexes. Tests verify generated fields, mixed-case lookups, empty results and password hash omission from JSON.
+
+## Day 1 (complete)
+
+Check port 8080 before starting a second backend. Use the existing SpoilerFree workspace as the monorepo root. The public repository and application name are SpoilerGuardian. The original WSL tool installation path stays unchanged.
 
 - [x] Inspect the empty VS Code workspace and initialize Git on main.
 - [x] Check tool availability and document the project conventions.
@@ -20,7 +57,7 @@ Day 1 complete. Wait for confirmation before starting Day 2 authentication. Chec
 
 ### Checkpoint 5 frontend verification
 
-React and React DOM 19.3.1, TypeScript 7.1.2, Vite 8.4.4 and plugin-react 6.3.1 with Node 24.24.0 and npm 11.21.3. The frontend lockfile pins resolved versions. Follow README for startup. The same-origin Vite proxy exposes only the two public routes during development. Deployments need equivalent routing. The split banner uses original generated live-action and anime artwork, with a retro orange and pink theme and locally bundled Barlow Condensed. Vite polls for edits on the Windows C drive under WSL after native file events missed a layout update. Rechecked banner decoding and screenshots on mobile and desktop. No spoiler policy is implemented in the browser.
+React and React DOM 19.3.1, TypeScript 7.1.2, Vite 8.4.4 and plugin-react 6.3.1 with Node 24.24.0 and npm 11.21.3. The frontend lockfile pins resolved versions. Follow README for startup. The original Day 1 Vite proxy exposed the two public routes. Day 2 added authentication routes. Deployments need equivalent routing. The split banner uses original generated live-action and anime artwork, with a retro orange and pink theme and locally bundled Barlow Condensed. Vite polls for edits on the Windows C drive under WSL after native file events missed a layout update. Rechecked banner decoding and screenshots on mobile and desktop. No spoiler policy is implemented in the browser.
 
 On 2026-12-19, npm run build passed strict TypeScript checks and bundled the app. A temporary Playwright script in WSL Chromium verified HTTP 200 from both proxied routes, the dialog and horizontal fit at 1440, 1024, 390 and 320 pixels, keyboard dismissal, and recovery after a simulated health 503. These manual-session checks are outside the eight committed backend tests.
 
@@ -66,7 +103,8 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 
 ## Later phases
 
-- [ ] 2. Spring Security, hashed passwords, JWT expiry, refresh rotation and revocation, roles, protected routes, profiles and settings. Test invalid and expired tokens.
+- [x] 2. Spring Security, hashed passwords, JWT expiry, refresh rotation and revocation, protected routes and current account lookup. Test invalid and expired tokens.
+- [ ] Follow-up: editable profiles, account settings and authorization tests for future privileged routes.
 - [ ] 3. User and catalog models, permitted TV and anime metadata and artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
 - [ ] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
 - [ ] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
@@ -79,4 +117,4 @@ Build the dark, original, responsive interface alongside each feature, including
 
 ## Measurement checklist
 
-Targets only. No application tests or benchmarks have run. Aim for 30+ meaningful tests, zero unauthorized disclosures in defined tests, 10,000+ synthetic posts, 500 simulated concurrent users, cached API p95 below 200 ms and classification F1 of at least 0.85 if supported by suitable data. Record commands, revision, hardware, versions, dataset sizes, workload, warmup, duration, error rates, percentiles and before/after results. Report precision, recall and F1 on held-out labels.
+Targets only. See checkpoint results above for tests. No performance benchmarks have run. Aim for 30+ meaningful tests, zero unauthorized disclosures in defined tests, 10,000+ synthetic posts, 500 simulated concurrent users, cached API p95 below 200 ms and classification F1 of at least 0.85 if supported by suitable data. Record commands, revision, hardware, versions, dataset sizes, workload, warmup, duration, error rates, percentiles and before/after results. Report precision, recall and F1 on held-out labels.
