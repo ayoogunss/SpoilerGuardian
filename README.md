@@ -4,7 +4,7 @@ A planned community for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 3 is in progress. Authentication is implemented and the catalog supports optional show imports. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 3 includes authentication, TVmaze imports, show discovery and episode browsing. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -125,7 +125,24 @@ Usernames and emails preserve spelling and are unique ignoring case. PostgreSQL 
 
 ## TV catalog
 
-[V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. The discovery UI is pending.
+[V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. The discovery UI uses original SVG landscapes for these two series and a sunset illustration for other shows.
+
+### Try discovery
+
+Select **Discover shows** on the home page. Search for `clover`, open Black Clover, and choose a season. Use **Next** for more episodes. The show overview is collapsed by default and may include plot details. Its text is public. Progress-based authorization is upcoming. **Back to shows** preserves the current filter within the tab. Show links use a URL fragment such as `#show/22` with the local database ID.
+
+### Optional browser test
+
+With both demo shows imported, the API on port 8080 and Vite running, run these commands from `frontend` in WSL. Playwright Core stays in a temporary directory. The browser download goes to the Playwright cache. If Chromium is already installed, skip the browser download and set `CHROMIUM_PATH` to its executable.
+
+```bash
+tools_dir="$(mktemp -d)"
+npm install --prefix "$tools_dir" playwright-core@1.66.1 --no-fund --no-audit
+"$tools_dir/node_modules/.bin/playwright-core" install chromium
+NODE_PATH="$tools_dir/node_modules" node tests/catalog.browser.cjs
+```
+
+Set `CATALOG_URL` if Vite uses a different address. This test assumes five Breaking Bad seasons, at least two Black Clover seasons and a second page of episodes in season one. It checks mobile and desktop widths, search, navigation, overview visibility, refresh and retry after a simulated HTTP 503.
 
 ### Public catalog API
 

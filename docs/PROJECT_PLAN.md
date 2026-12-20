@@ -4,13 +4,19 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 3 on `TV-catalog` (case sensitive), branched from merged main `2ea6178`. Checkpoint 3C complete. Wait for confirmation before 3D. Keep Day 3 changes local until the student approves publishing.
+Day 3 on `TV-catalog` (case sensitive), branched from merged main `2ea6178`. Day 3 implementation complete. The 3C commit 02a8b11 is on GitHub. 3D is local pending student review and commit. Get approval to push the new changes, open a PR and merge. Start Day 4 from merged main only after confirmation.
 
 - [x] 3A. Verify provider coverage and create the normalized catalog schema with PostgreSQL tests.
 - [x] 3B. Build the Java TVmaze client and show persistence. Test repeat imports, sanitized plain-text summaries, missing fields, timeouts, 429 backoff and failures using fixtures.
 - [x] 3C. Import seasons and episodes.
 - [x] 3C continued. Expose paginated show search and details with episode navigation. Keep potentially revealing episode summaries out of public DTOs.
-- [ ] 3D. Build the React discovery and detail pages with attribution, permitted artwork or original fallbacks and browser checks.
+- [x] 3D. Build the React discovery and detail pages with attribution, permitted artwork or original fallbacks and browser checks.
+
+### Day 3 checkpoint 3D — discovery and episode guide
+
+React uses hash navigation, keeping the search state mounted while viewing a show. Catalog requests have a timeout, cancellation and retry. Season and episode pagination use the existing API. Original landscape art avoids third-party poster dependencies. Public show overviews are opt-in in the UI only. Enforce future viewing rules server-side. No watchlist, viewing progress or discussion features yet.
+
+On 2026-12-20 npm test passed three session tests and npm run build passed. The optional tests/catalog.browser.cjs passed in Chromium at 1366, 375 and 320 px through Vite on port 5189 using local PostgreSQL demo data. Verified search, no matches, overview expansion, season change, episode paging, navigation, reload, layout width and retry after a simulated 503. Backend unchanged since 3C. See README for repeat steps.
 
 ### Day 3 checkpoint 3C — catalog API
 
@@ -141,7 +147,7 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 
 - [x] 2. Spring Security, hashed passwords, JWT expiry, refresh rotation and revocation, protected routes and current account lookup. Test invalid and expired tokens.
 - [ ] Follow-up: editable profiles, account settings and authorization tests for future privileged routes.
-- [ ] 3. User and catalog models, permitted TV and anime metadata and artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
+- [x] 3. User and catalog models, permitted TV and anime metadata and original artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
 - [ ] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
 - [ ] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
 - [ ] 6. Authenticated WebSockets, reconnect, live comments and notifications. Test simultaneous viewers, unauthorized subscriptions, cached responses and Redis outages.
