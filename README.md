@@ -4,7 +4,7 @@ A planned community for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 2 authentication is implemented. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 3 includes authentication, TVmaze imports, show discovery and episode browsing. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -83,7 +83,7 @@ npm run build
 npm run dev
 ```
 
-Open [the local preview](http://127.0.0.1:5173). Vite forwards the two public status requests and the five authentication routes to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
+Open [the local preview](http://127.0.0.1:5173). Vite forwards catalog, status and authentication requests to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
 
 To check recovery, block the health request in browser developer tools, reload, unblock it and select **Retry**. Confirm the status returns to online. Use Escape to close the example dialog. The production build writes static files to `frontend/dist`. A deployed server will need to route the API and health paths to Spring Boot.
 
@@ -122,6 +122,79 @@ docker compose exec db psql -U postgres -d spoilerguardian -c 'SELECT version, d
 ```
 
 Usernames and emails preserve spelling and are unique ignoring case. PostgreSQL assigns IDs, defaults new accounts to USER and maintains timestamps. The application can read users and write username, email and password_hash. Role changes require separate authorization and database privileges. For deployment, run migrations separately so the web process does not need migration credentials.
+
+## TV catalog
+
+[V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. The discovery UI uses original SVG landscapes for these two series and a sunset illustration for other shows.
+
+### Try discovery
+
+Select **Discover shows** on the home page. Search for `clover`, open Black Clover, and choose a season. Use **Next** for more episodes. The show overview is collapsed by default and may include plot details. Its text is public. Progress-based authorization is upcoming. **Back to shows** preserves the current filter within the tab. Show links use a URL fragment such as `#show/22` with the local database ID.
+
+### Optional browser test
+
+With both demo shows imported, the API on port 8080 and Vite running, run these commands from `frontend` in WSL. Playwright Core stays in a temporary directory. The browser download goes to the Playwright cache. If Chromium is already installed, skip the browser download and set `CHROMIUM_PATH` to its executable.
+
+```bash
+tools_dir="$(mktemp -d)"
+npm install --prefix "$tools_dir" playwright-core@1.66.1 --no-fund --no-audit
+"$tools_dir/node_modules/.bin/playwright-core" install chromium
+NODE_PATH="$tools_dir/node_modules" node tests/catalog.browser.cjs
+```
+
+Set `CATALOG_URL` if Vite uses a different address. This test assumes five Breaking Bad seasons, at least two Black Clover seasons and a second page of episodes in season one. It checks mobile and desktop widths, search, navigation, overview visibility, refresh and retry after a simulated HTTP 503.
+
+### Public catalog API
+
+All routes below read local PostgreSQL data and require no login. Start with [a title search](http://127.0.0.1:8080/api/shows?query=breaking). Use the returned local show `id` and the season `number` in subsequent requests. A fresh database has no shows until the demo import runs.
+
+| GET route | Response |
+| --- | --- |
+| `/api/shows` | Page of shows with id, title, premieredOn and sourceUrl |
+| `/api/shows?query=breaking` | Same fields, filtered by case-insensitive literal title substring (up to 100 characters) |
+| `/api/shows/{id}` | One show with additional summary and genres |
+| `/api/shows/{id}/seasons` | Page of seasons with id, number and premieredOn |
+| `/api/shows/{id}/seasons/{number}/episodes` | Page of episodes with id, number and airedOn |
+
+Lists accept `page` (zero-based, default 0) and `size` (1–100, default 20). For example, an empty response is `{"items":[],"page":0,"size":20,"hasNext":false}`. Increment page while hasNext is true. Shows sort by title then ID. Seasons and episodes sort by number, with unnumbered episodes last. Dates and episode numbers may be null. Public season and episode data excludes titles and summaries. Show descriptions are provider text and may mention plot details.
+
+Invalid parameters return HTTP 400. A missing show or season returns 404. Existing collections without matching records return 200 with an empty items array.
+
+### Import the demo catalog
+
+For a live import, follow the backend setup above and replace the server launch command with this one from `backend`.
+
+```bash
+java -jar target/spoilerguardian-0.0.1-SNAPSHOT.jar --catalog.import-demo=true
+```
+
+Look for an imported or skipped message for each TVmaze ID. The server stays running. A repeat import refreshes the title, plain-text summary, premiere date, attribution URL and genre links together while preserving the local ID. Missing optional fields become null or an empty genre list. Normal startup makes no provider requests.
+
+Each show uses three requests covering show details, seasons and [episodes including specials](https://www.tvmaze.com/api#show-episode-list). The importer stores season and episode numbers, titles and dates. It skips episode summaries. It commits each show and its children together. Missing rows in later responses are retained to preserve links to future viewing history. Conflicting parent assignments skip the show and require review.
+
+The client uses a 3-second connection timeout and a 5-second read timeout. On HTTP 429 the running client pauses requests for at least 10 seconds or a longer numeric Retry-After delay. Failed requests leave stored shows intact. Retry manually after the delay. There is no automatic retry or public import endpoint.
+
+Check the saved catalog from the repository root after importing.
+
+```bash
+docker compose exec db psql -U postgres -d spoilerguardian -c "
+  SELECT sh.title, count(DISTINCT s.id) AS seasons, count(e.id) AS episodes
+  FROM shows sh LEFT JOIN seasons s ON s.show_id = sh.id
+  LEFT JOIN episodes e ON e.season_id = s.id
+  GROUP BY sh.id ORDER BY sh.title;"
+```
+
+```mermaid
+erDiagram
+    SHOWS ||--o{ SEASONS : contains
+    SEASONS ||--o{ EPISODES : contains
+    SHOWS ||--o{ SHOW_GENRES : has
+    GENRES ||--o{ SHOW_GENRES : describes
+```
+
+Local IDs identify records inside SpoilerGuardian. Unique TVmaze IDs distinguish shows that share a title and prevent repeat imports from creating duplicates. Episode numbers are unique within a season. Unnumbered specials can coexist because each has its own external ID. Titles, summaries and dates may be missing from episode metadata.
+
+[TVmaze API licensing](https://www.tvmaze.com/api#licensing) requires attribution and compliance with ShareAlike for covered data. The importer retains the source URL for each show and converts HTML summaries to text with jsoup. Render summaries as text. Link to the source when displaying data, include the applicable license and identify changes. Confirm artwork permissions separately before displaying posters.
 
 ## Development tools
 

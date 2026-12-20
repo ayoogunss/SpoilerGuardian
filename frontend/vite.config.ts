@@ -10,6 +10,7 @@ export default defineConfig({
     watch: import.meta.url.startsWith("file:///mnt/c/") ? { usePolling: true, interval: 500 } : undefined,
     proxy: {
       '^/api/auth/(register|login|me|refresh|logout)$': 'http://127.0.0.1:8080',
+      '^/api/shows(?:/|[?]|$)': 'http://127.0.0.1:8080',
       '^/api/about$': 'http://127.0.0.1:8080',
       '^/actuator/health$': 'http://127.0.0.1:8080',
     },

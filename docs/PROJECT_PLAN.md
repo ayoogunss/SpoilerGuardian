@@ -4,7 +4,49 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 2 authentication was developed on `authentication` from Day 1 commit `8baaecd`. After the authentication PR merges, sync local `main` and wait for confirmation before starting Day 3 on a new `show-catalog` branch.
+Day 3 implementation is complete on `TV-catalog` (case sensitive), branched from `main` at `2ea6178`. The catalog history covers imports (`42fa0eb`), read APIs (`02a8b11`) and discovery (`ae9c1c1`). Check the [catalog pull request status](https://github.com/ayoogunss/SpoilerGuardian/pulls?q=is%3Apr+head%3ATV-catalog) before resuming. Review with the student and obtain approval before merging. Start Day 4 from updated, merged `main` only after confirmation.
+
+- [x] 3A. Verify provider coverage and create the normalized catalog schema with PostgreSQL tests.
+- [x] 3B. Build the Java TVmaze client and show persistence. Test repeat imports, sanitized plain-text summaries, missing fields, timeouts, 429 backoff and failures using fixtures.
+- [x] 3C. Import seasons and episodes.
+- [x] 3C continued. Expose paginated show search and details with episode navigation. Keep potentially revealing episode summaries out of public DTOs.
+- [x] 3D. Build the React discovery and detail pages with attribution, permitted artwork or original fallbacks and browser checks.
+
+### Day 3 checkpoint 3D — discovery and episode guide
+
+React uses hash navigation, keeping the search state mounted while viewing a show. Catalog requests have a timeout, cancellation and retry. Season and episode pagination use the existing API. Original landscape art avoids third-party poster dependencies. Public show overviews are opt-in in the UI only. Enforce future viewing rules server-side. No watchlist, viewing progress or discussion features yet.
+
+On 2026-12-20 npm test passed three session tests and npm run build passed. The optional tests/catalog.browser.cjs passed in Chromium at 1366, 375 and 320 px through Vite on port 5189 using local PostgreSQL demo data. Verified search, no matches, overview expansion, season change, episode paging, navigation, reload, layout width and retry after a simulated 503. Backend unchanged since 3C. See README for repeat steps.
+
+### Day 3 checkpoint 3C — catalog API
+
+Public GET routes use CatalogController, CatalogService, CatalogRepository and explicit CatalogViews records. See README for paths and response fields. Season and episode responses omit titles and summaries. Show detail includes the provider overview, which can reveal plot details. Consider making that text opt-in in the UI. Pagination fetches one extra row for hasNext. Offset pagination and literal substring search are simple for the small local catalog. Revisit with measurements before scaling.
+
+On 2026-12-20 Maven verify passed 48 backend tests, including eight new catalog HTTP tests with Spring Security and PostgreSQL. Three frontend session tests and npm run build passed. A live check through Vite on port 5189 and the packaged backend on port 8080 verified browse, search, details, seasons and 15 episode pages. Breaking Bad returned 63 distinct episode IDs and Black Clover 185. Every episode had only id, number and airedOn. Temporary servers stopped.
+
+### Day 3 checkpoint 3C — imports
+
+On 2026-12-20, Maven verify passed 40 backend tests with no failures, errors or skips. Ran the packaged demo twice against TVmaze and local PostgreSQL. Both runs returned the same counts and matching checksums of local and external season and episode IDs. Breaking Bad had 5 seasons and 63 episode records (1 unnumbered). Black Clover had 2 seasons and 185 records (2 unnumbered). No episode summaries were stored. These are provider snapshot counts including specials.
+
+Fetch all three responses before writing. ShowService checks season membership and duplicate source IDs. ShowRepository maps season numbers to local keys and batches episode upserts in the same transaction as the show. Skip conflicting parent changes and retain missing rows pending review. Titles can also reveal plot details. Decide what to expose before implementing the public read API.
+
+### Day 3 checkpoint 3B
+
+On 2026-12-20, Maven test passed 36 backend tests with zero failures, errors or skips on Java 21 and PostgreSQL 16.16. Five new client tests use simulated HTTP responses and two import tests use rolled-back database writes. Live demo verified on 2026-12-20. Started with neither demo show present, ran the packaged application twice with --catalog.import-demo=true on a random port, and queried PostgreSQL after each run. Both runs returned exactly two matching shows with the same local IDs, premiere dates, summary lengths and three distinct genres each. The demo rows remain in the local database.
+
+The opt-in `--catalog.import-demo=true` startup runner requests TVmaze shows 169 and 31396. No public route triggers outbound traffic. RestClient reads a provider-specific record, ShowService normalizes genres and extracts summary text with jsoup 1.24.1, and ShowRepository uses JdbcTemplate for PostgreSQL's ON CONFLICT and RETURNING. This avoids a race between checking for an existing show and creating it. The database transaction covers only the show and genre writes. JPA remains in use for accounts.
+
+Timeouts and provider errors skip the failed show. The single-process client serializes requests and enforces a cooldown on 429. Retry manually. For larger imports revisit batching, retries and rate limits across instances. Keep provider text escaped in React. See README for demo commands.
+
+### Day 3 checkpoint 3A
+
+V3 adds shows, seasons, episodes, genres and show_genres. Local IDs stay stable for future viewing records. TVmaze IDs prevent duplicate imports. This is a single-provider design. Revisit source mapping if a second provider is added. The lowercase title index supports ordered browsing. Measure the actual search query before adding additional indexes.
+
+On 2026-12-19 Maven test passed 29 backend tests, including six transactional catalog tests. The previous frontend run passed three tests. A separate read-only check of TVmaze returned Black Clover (31396) and Breaking Bad (169). No persistent imports or catalog routes yet. See README for provider and artwork requirements.
+
+## Day 2 (complete)
+
+Authentication merged through [PR #1](https://github.com/ayoogunss/SpoilerGuardian/pull/1).
 
 - [x] Create and switch to `authentication`.
 - [x] 2A. Map the V1 users table and verify repository operations on PostgreSQL.
@@ -105,7 +147,7 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 
 - [x] 2. Spring Security, hashed passwords, JWT expiry, refresh rotation and revocation, protected routes and current account lookup. Test invalid and expired tokens.
 - [ ] Follow-up: editable profiles, account settings and authorization tests for future privileged routes.
-- [ ] 3. User and catalog models, permitted TV and anime metadata and artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
+- [x] 3. User and catalog models, permitted TV and anime metadata and original artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
 - [ ] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
 - [ ] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
 - [ ] 6. Authenticated WebSockets, reconnect, live comments and notifications. Test simultaneous viewers, unauthorized subscriptions, cached responses and Redis outages.

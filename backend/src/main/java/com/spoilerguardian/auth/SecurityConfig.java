@@ -38,6 +38,8 @@ class SecurityConfig {
                 .authorizeHttpRequests(routes -> routes
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/about", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/shows", "/api/shows/{id}",
+                                "/api/shows/{id}/seasons", "/api/shows/{id}/seasons/{number}/episodes").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                                 "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()

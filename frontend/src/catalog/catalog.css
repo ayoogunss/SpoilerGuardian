@@ -1,0 +1,82 @@
+.brand, .hero-actions a, .poster, .back { color: inherit; text-decoration: none }
+.hero-actions, .catalog-bar, .catalog form, .pager, .poster, .episode-grid > div {
+  display: flex; align-items: center; gap: 16px;
+}
+.hero-actions { justify-content: center; margin-top: 25px }
+.hero-actions .primary { margin: 0; color: var(--ink) }
+.explain { font-weight: 600; min-height: 44px }
+.explain span { color: var(--pink); margin-left: 4px }
+.catalog { margin: 0 var(--inset); padding: 32px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere }
+.catalog:focus, .catalog [tabindex="-1"]:focus { outline: none }
+.catalog-bar, .poster, .episode-grid > div { justify-content: space-between }
+.catalog-bar { margin-bottom: 24px; flex-wrap: wrap }
+.catalog h2, .poster strong { font: italic 900 clamp(34px, 3.6vw, 52px)/1 var(--display); letter-spacing: -.02em; text-transform: uppercase }
+.catalog h2 em { color: var(--pink) }
+.catalog form, .catalog select { background: #261927; border: 1px solid #725262; border-radius: 10px; padding: 5px 5px 5px 16px; min-height: 48px }
+.catalog form { width: min(100%, 420px); gap: 10px }
+.catalog form:focus-within, .catalog select:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #ffe29c; outline-offset: 3px }
+.catalog form svg { fill: none; stroke: var(--muted); stroke-width: 2; flex: none }
+.catalog input { flex: 1; min-width: 0; font: inherit; background: none; border: none; color: inherit; outline: none }
+.catalog input::placeholder { color: #c5acbb }
+.catalog form button, .pager button { border-radius: 6px; min-height: 38px; padding: 0 16px; font-weight: bold }
+.catalog form button { color: var(--ink); background: #ffa471 }
+.catalog form button:hover { background: #ffc397 }
+.posters, .episode-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px }
+.citadel { --art: url('/citadel.svg') }
+.desert { --art: url('/desert.svg') }
+.sunset { --art: radial-gradient(circle at 69% 43%, #ffd198 0 17%, transparent 17.3%), linear-gradient(#73285c, #ff7677 55%, #311938) }
+.poster, .cover {
+  isolation: isolate; position: relative; overflow: hidden; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--border);
+  background: #2c1c30; padding: clamp(20px, 2.2vw, 36px);
+}
+.poster::before, .cover::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(0deg,#160d1ae8,transparent 57%), linear-gradient(55deg,#180d1be6,transparent 60%), var(--art) center / cover;
+  transition: transform .3s;
+}
+.poster { align-items: end; min-height: clamp(220px, 22vw, 310px) }
+.poster strong { display: block; margin-top: 7px; text-shadow: 0 3px #70244c }
+.poster small, .cover p:first-child { font: bold 14px/1.5 monospace; letter-spacing: .12em; color: #ffd9b3; text-transform: uppercase }
+.poster b { flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid #ffeedb99; width: 43px; height: 43px; font-size: 23px }
+.poster:is(:hover,:focus-visible) b { background: var(--orange); border-color: var(--orange); color: var(--ink) }
+@media (prefers-reduced-motion: no-preference) {
+  .poster:hover::before { transform: scale(1.04) }
+}
+.feedback, .credit, .results { color: var(--muted); line-height: 1.6 }
+.feedback { padding-block: 24px }
+.results { margin-bottom: 15px }
+.feedback button, .results button, .back, .credit a { color: #ffad7d; text-decoration: underline; text-underline-offset: 3px }
+.credit { font-size: 13px; margin-top: 19px }
+.pager { justify-content: center; margin: 20px 0; font-size: 15px }
+.pager button { border: 1px solid var(--border); background: #2e2030 }
+.pager button:disabled { opacity: .45; cursor: default }
+.details { border: 0; padding-top: 18px }
+.back { display: inline-block; padding: 12px 0; margin-bottom: 14px }
+.cover { min-height: clamp(270px, 29vw, 390px); display: flex; flex-direction: column; justify-content: end }
+.cover::before { background: linear-gradient(60deg,#170d1bf5 12%,#1a101c99 44%,transparent 75%), var(--art) center 46% / cover }
+.cover h1 { font-size: clamp(54px, 7vw, 96px); margin: 6px 0 16px }
+.details details { margin-top: 20px; padding: 16px 20px; background: #291928; border-radius: 10px }
+.details summary { font-weight: bold; cursor: pointer; color: var(--orange) }
+.details summary span { font-weight: 400; color: var(--muted); font-size: 14px; margin-left: 10px; display: inline-block }
+.details details p { line-height: 1.6; margin-top: 16px; max-width: 80ch }
+.details .catalog-bar { margin-top: 36px }
+.catalog select { font: inherit; padding-right: 18px; color: inherit; cursor: pointer }
+.episode-grid { gap: 0 32px }
+.episode-grid > div { border-top: 1px solid var(--border); padding: 19px 0 }
+.episode-grid span { font-size: 14px; color: var(--muted) }
+.details [tabindex] { scroll-margin-top: 90px }
+@media (max-width: 760px) {
+  .hero-actions { flex-wrap: wrap; gap: 10px }
+  .hero-actions .primary { gap: 8px; padding: 0 14px }
+  .posters, .episode-grid { grid-template-columns: minmax(0,1fr) }
+  .poster { min-height: clamp(185px, 45vw, 310px) }
+  .catalog { padding-block: 24px }
+  .catalog form { width: 100% }
+  .catalog form button, .pager button { padding: 0 10px }
+  .pager { gap: 10px; font-size: 14px }
+  .cover::before { background: linear-gradient(0deg,#160d1a 3%,#160d1abb 38%,transparent 86%), var(--art) 69% center / cover }
+  .cover p:first-child { font-size: 12px }
+  .details summary span { margin: 5px 0 0; display: block }
+  .details h2 { font-size: 30px }
+  .catalog select { padding-inline: 10px }
+}

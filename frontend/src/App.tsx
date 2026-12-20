@@ -1,5 +1,6 @@
 import AccountControls from './auth/AccountControls'
-import { useRef } from 'react'
+import { Discovery, ShowDetails } from './catalog/Catalog'
+import { useEffect, useRef, useState } from 'react'
 import Connection from './Connection'
 
 const features = [
@@ -12,33 +13,55 @@ const features = [
 ]
 
 export default function App() {
+  const [hash, setHash] = useState(location.hash)
+  const showId = /^#show\/(\d+)$/.exec(hash)?.[1]
+  useEffect(() => {
+    const navigate = () => setHash(location.hash)
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  useEffect(() => {
+    if (hash === '#discover') {
+      const catalog = document.getElementById('discover')
+      catalog?.focus({ preventScroll: true })
+      catalog?.scrollIntoView()
+    }
+    document.title = showId ? 'SpoilerGuardian · Episode guide' : 'SpoilerGuardian · Discover shows'
+  }, [hash, showId])
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <>
       <header>
-        <div className="brand"><img width="34" height="38" src="/shield.svg" alt="" /><span>Spoiler<em>Guardian</em></span></div>
+        <a className="brand" href="#"><img width="34" height="38" src="/shield.svg" alt="" /><span>Spoiler<em>Guardian</em></span></a>
         <AccountControls />
       </header>
       <main>
-        <section className="hero">
-          <img className="banner" src="/split-banner.webp" width="2061" height="763" alt="A live-action TV hero at sunset faces an anime swordswoman against a pink skyline." fetchPriority="high" />
-          <p className="label">Community preview</p>
-          <h1>Your shows. <em>Your pace.</em></h1>
-          <p className="intro">A community for TV and anime fans to talk about what they’ve watched without spoiling what’s next.</p>
-          <button className="primary" onClick={() => dialog.current?.showModal()}>
-            How it works <span aria-hidden="true">→</span>
-          </button>
-        </section>
-        <ul aria-label="Planned features">
-          {features.map(feature => (
-            <li key={feature.title}>
-              <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true">
-                <path d={feature.icon} />
-              </svg>
-              <div><h2>{feature.title}</h2><p>{feature.text}</p></div>
-            </li>
-          ))}
-        </ul>
+        {showId && <ShowDetails key={showId} id={showId} />}
+        <div hidden={!!showId}>
+          <section className="hero">
+            <img className="banner" src="/split-banner.webp" width="2061" height="763" alt="A live-action TV hero at sunset faces an anime swordswoman against a pink skyline." fetchPriority="high" />
+            <p className="label">Community preview</p>
+            <h1>Your shows. <em>Your pace.</em></h1>
+            <p className="intro">A community for TV and anime fans to talk about what they’ve watched without spoiling what’s next.</p>
+            <div className="hero-actions">
+              <a className="primary" href="#discover">Discover shows <span aria-hidden="true">↓</span></a>
+              <button className="explain" onClick={() => dialog.current?.showModal()}>
+                How it works <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </section>
+          <Discovery />
+          <ul aria-label="Community features">
+            {features.map(feature => (
+              <li key={feature.title}>
+                <svg width="29" height="29" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={feature.icon} />
+                </svg>
+                <div><h2>{feature.title}</h2><p>{feature.text}</p></div>
+              </li>
+            ))}
+          </ul>
+        </div>
       </main>
       <footer><Connection /></footer>
       <dialog ref={dialog} aria-labelledby="example">
