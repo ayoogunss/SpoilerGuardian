@@ -4,7 +4,7 @@ A planned community for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 1 complete. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. The React preview checks two public Spring Boot endpoints. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. Registration, viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 2 authentication is implemented. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -34,7 +34,42 @@ The server listens on the loopback interface. Open the links below or use curl i
 | [/api/about](http://127.0.0.1:8080/api/about) | `{"name":"SpoilerGuardian"}` | Return the configured public application name |
 | [/actuator/health](http://127.0.0.1:8080/actuator/health) | `{"status":"UP"}` | Check application health without exposing details |
 
-Run `./mvnw test` in backend with the database running and both passwords exported. The tests start Spring Boot on a random port and verify both HTTP responses and the PostgreSQL login’s privileges.
+Run `./mvnw test` in backend with the database running and both passwords exported. The tests start Spring Boot on a random port and verify HTTP responses, PostgreSQL privileges and user persistence. Repository tests roll back their rows after each test.
+
+## Register an account
+
+Send JSON to `POST /api/auth/register` on the backend (port 8080). This endpoint creates a local database record. It does not sign you in or issue tokens. The React sign-up form uses this endpoint.
+
+| Field | Rules |
+| --- | --- |
+| username | 3–30 ASCII letters, digits or underscores |
+| email | Valid email format, up to 254 characters, no whitespace |
+| password | 15–128 Java string units, including spaces. All-blank values are rejected. |
+
+Unknown fields such as role are rejected. The database assigns USER. A successful response contains only the ID and username.
+
+| HTTP status | Example JSON |
+| --- | --- |
+| 201 Created | `{"id":42,"username":"Viewer42"}` |
+| 400 Bad Request | `{"error":"Invalid registration details"}` |
+| 409 Conflict | `{"error":"Account details unavailable"}` |
+
+PostgreSQL resolves case-insensitive username or email conflicts in one insert. The generic conflict response can still reveal whether a combination is available. Add rate limits and review account enumeration before public deployment. Run `./mvnw -Dtest=RegistrationTests test` from backend with the database configuration above to exercise the endpoint with rolled-back test accounts.
+
+## Login and sessions
+
+These endpoints run on the backend. Send POST bodies as JSON. Pass the access token in the `Authorization: Bearer <accessToken>` header only on protected routes. No cookies are used.
+
+| Method and route | Request | Successful response |
+| --- | --- | --- |
+| POST /api/auth/login | email and password | 200 with accessToken, refreshToken and expiresIn (seconds) |
+| GET /api/auth/me | Bearer token | 200 with id, username and role |
+| POST /api/auth/refresh | refreshToken only | 200 with a new pair of tokens |
+| POST /api/auth/logout | Bearer token | 204, current session revoked |
+
+Malformed input returns 400. Incorrect credentials, missing authorization on protected routes and invalid tokens return 401. Use one refresh request at a time. Replace both tokens together. Reusing a spent refresh token revokes that session, including the replacement tokens. Sign in again if a refresh response is lost.
+
+Access JWTs last up to 10 minutes. Each login has a separate seven-day maximum session lifetime. The backend checks session status in PostgreSQL on protected requests, so logout takes effect before the JWT expires. Local development generates an in-memory signing key at startup. After restart, use a valid refresh token or sign in again. Before running multiple instances, configure managed signing keys and rotation. Expired database records still need a cleanup job.
 
 ## Run the frontend
 
@@ -43,13 +78,24 @@ Leave the backend running. In a second WSL terminal from the repository root, us
 ```bash
 cd frontend
 npm ci
+npm test
 npm run build
 npm run dev
 ```
 
-Open [the local preview](http://127.0.0.1:5173). On page load, Vite proxies GET requests for `/api/about` and `/actuator/health` to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. No accounts or viewing records are created.
+Open [the local preview](http://127.0.0.1:5173). Vite forwards the two public status requests and the five authentication routes to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
 
-To check recovery, block the health request in browser developer tools, reload, unblock it and select **Retry**. Confirm the status returns to online. Use Escape to close the example dialog. The production build writes static files to `frontend/dist`. A deployed server will need to route both API paths to Spring Boot.
+To check recovery, block the health request in browser developer tools, reload, unblock it and select **Retry**. Confirm the status returns to online. Use Escape to close the example dialog. The production build writes static files to `frontend/dist`. A deployed server will need to route the API and health paths to Spring Boot.
+
+### Try the account flow
+
+1. Select **Sign up**. Create a test account with a unique email and a password used only for local testing.
+2. Log in using the prefilled email. The username in the header comes from the protected `/api/auth/me` endpoint.
+3. Select the username to view the account role and log out.
+
+The page keeps tokens in memory. It requests a new pair one minute before the standard access token expires. A failed renewal returns you to the signed-out state. Reloading or closing the tab clears local credentials but does not revoke the session on the server. Use **Log out** before leaving to revoke it. The browser displays a warning if the server cannot confirm logout.
+
+Run `npm test` with Node 24 for the session tests. They simulate renewal failures and overlapping refresh and logout requests without a database.
 
 ## Local PostgreSQL
 
@@ -66,7 +112,7 @@ Use `docker compose stop db` to stop the database and repeat the start command t
 
 ## Database migrations
 
-The first Spring Boot startup (including integration tests) applies [V1](backend/src/main/resources/db/migration/V1__create_users_table.sql). Later startups check Flyway history and apply pending versions. Add a new version for future changes. Editing an applied file can cause a checksum failure.
+The first Spring Boot startup (including integration tests) applies [V1](backend/src/main/resources/db/migration/V1__create_users_table.sql). [V2](backend/src/main/resources/db/migration/V2__create_auth_sessions.sql) adds session records and hashed refresh tokens. Later startups check Flyway history and apply pending versions. Add a new version for future changes. Editing an applied file can cause a checksum failure.
 
 Inspect the database from the repository root without printing private account data.
 

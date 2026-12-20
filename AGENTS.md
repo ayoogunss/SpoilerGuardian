@@ -9,6 +9,12 @@ Read README.md and docs/PROJECT_PLAN.md first. The plan tracks the current check
 - Ask before pushing, incurring cloud costs or making destructive changes. Never commit credentials, private keys or tokens. Use placeholders in .env.example.
 - Verify local tools and official compatibility guidance before pinning stable dependencies. Avoid extra infrastructure without a demonstrated need.
 
+## Git workflow
+
+- Start each day's feature on its own descriptive branch from up-to-date `main`. Check the current branch before editing and resume an existing feature branch when appropriate.
+- Make focused commits. Review the diff and run relevant tests before opening a pull request into `main`. Include the purpose, changes and verification results in the pull request.
+- Let the student participate in publishing the branch, reviewing the pull request and merging it. Get approval before pushing, opening a pull request or merging. Start the next feature from the merged `main`.
+
 ## Engineering conventions
 
 - Use a Java 21 Spring Boot modular monolith under backend/src/main/java/com/spoilerguardian. Group by domain. Controllers handle HTTP and DTOs, services own business rules and transactions, repositories handle persistence. Keep JPA entities internal.
