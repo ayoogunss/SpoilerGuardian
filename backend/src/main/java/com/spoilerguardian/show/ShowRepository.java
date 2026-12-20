@@ -58,14 +58,15 @@ class ShowRepository {
 
         // Episode numbers repeat across seasons. Use the local season ID for the foreign key.
         int[] counts = jdbc.batchUpdate("""
-                INSERT INTO episodes (season_id, tvmaze_id, episode_number, title, aired_on)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO episodes (season_id, tvmaze_id, episode_number, title, aired_on, episode_type)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT (tvmaze_id) DO UPDATE SET
-                    episode_number = excluded.episode_number, title = excluded.title, aired_on = excluded.aired_on
+                    episode_number = excluded.episode_number, title = excluded.title, aired_on = excluded.aired_on,
+                    episode_type = excluded.episode_type
                 WHERE episodes.season_id = excluded.season_id
                 """, episodes.stream().map(episode -> new Object[]{
                         seasonIds.get(episode.season()), episode.id(), episode.number(),
-                        episode.name(), episode.airdate()
+                        episode.name(), episode.airdate(), episode.type()
                 }).toList());
         if (Arrays.stream(counts).anyMatch(count -> count != 1 && count != Statement.SUCCESS_NO_INFO)) {
             throw new DataIntegrityViolationException("Episode belongs to another season");

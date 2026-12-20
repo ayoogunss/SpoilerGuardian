@@ -46,7 +46,13 @@ class TvMazeClient {
     record Season(long id, Integer number, String name, LocalDate premiereDate) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Episode(long id, Integer season, Integer number, String name, LocalDate airdate) {}
+    record Episode(long id, Integer season, Integer number, String name, LocalDate airdate, String type) {
+        Episode {
+            if (type != null && !List.of("regular", "significant_special", "insignificant_special").contains(type)) {
+                type = null;
+            }
+        }
+    }
 
     TvMazeShowResponse fetch(long id) {
         var show = request(id, "", TvMazeShowResponse.class);

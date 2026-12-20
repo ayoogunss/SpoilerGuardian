@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.spoilerguardian.api.Page;
 import com.spoilerguardian.show.CatalogViews.*;
 
 @RestController

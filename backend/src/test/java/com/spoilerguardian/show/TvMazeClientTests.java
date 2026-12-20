@@ -83,10 +83,10 @@ class TvMazeClientTests {
                 [{"id":7,"number":1,"premiereDate":"2024-05-01","extra":true}]
                 """, MediaType.APPLICATION_JSON));
         server.expect(requestTo(URL + "/episodes?specials=1")).andRespond(withSuccess("""
-                [{"id":9,"season":1,"number":null,"airdate":null,"summary":"secret"}]
+                [{"id":9,"season":1,"number":null,"airdate":null,"summary":"secret","type":"significant_special"}]
                 """, MediaType.APPLICATION_JSON));
         assertThat(client.seasons(42).getFirst().premiereDate()).hasToString("2024-05-01");
-        assertThat(client.episodes(42)).containsExactly(new TvMazeClient.Episode(9, 1, null, null, null));
+        assertThat(client.episodes(42)).containsExactly(new TvMazeClient.Episode(9, 1, null, null, null, "significant_special"));
         server.verify();
     }
 
