@@ -4,7 +4,7 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 3 on `TV-catalog` (case sensitive), branched from merged main `2ea6178`. Day 3 implementation complete. The 3C commit 02a8b11 is on GitHub. 3D is local pending student review and commit. Get approval to push the new changes, open a PR and merge. Start Day 4 from merged main only after confirmation.
+Day 3 implementation is complete on `TV-catalog` (case sensitive), branched from `main` at `2ea6178`. The catalog history covers imports (`42fa0eb`), read APIs (`02a8b11`) and discovery (`ae9c1c1`). Check the [catalog pull request status](https://github.com/ayoogunss/SpoilerGuardian/pulls?q=is%3Apr+head%3ATV-catalog) before resuming. Review with the student and obtain approval before merging. Start Day 4 from updated, merged `main` only after confirmation.
 
 - [x] 3A. Verify provider coverage and create the normalized catalog schema with PostgreSQL tests.
 - [x] 3B. Build the Java TVmaze client and show persistence. Test repeat imports, sanitized plain-text summaries, missing fields, timeouts, 429 backoff and failures using fixtures.
