@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Session } from '../auth/session'
+import { artwork, Credit, date, Pager, type Listing, type Page } from './shared'
+import { Tracker, TrackedEpisodes } from './Tracker'
 import './catalog.css'
 
-type Listing = { id: number; title: string; premieredOn: string | null; sourceUrl: string }
 type Details = Listing & { summary: string | null; genres: string[] }
 type Season = { id: number; number: number; premieredOn: string | null }
 type Episode = { id: number; number: number | null; airedOn: string | null }
-type Page<T> = { items: T[]; page: number; size: number; hasNext: boolean }
-
 function Resource<T>({ path, children }: { path: string; children: (data: T) => ReactNode }) {
   const [retry, setRetry] = useState(0)
   const [result, setResult] = useState<{ path: string; data?: T; error?: string }>()
@@ -27,30 +27,6 @@ function Resource<T>({ path, children }: { path: string; children: (data: T) => 
   if (!result.data) return <p className="feedback" role="alert">{result.error}
     <button onClick={() => { setResult(undefined); setRetry(retry + 1) }}>Retry</button></p>
   return children(result.data)
-}
-
-function Pager({ data, change, label }: { data: Page<unknown>; change: (page: number) => void; label: string }) {
-  if (!data.page && !data.hasNext) return null
-  return <nav className="pager" aria-label={label}>
-    <button disabled={!data.page} onClick={() => change(data.page - 1)}>← Previous</button>
-    <span aria-live="polite">Page {data.page + 1}</span>
-    <button disabled={!data.hasNext} onClick={() => change(data.page + 1)}>Next →</button>
-  </nav>
-}
-
-function artwork(show: Listing) {
-  if (show.sourceUrl.includes('/shows/169/')) return 'desert'
-  if (show.sourceUrl.includes('/shows/31396/')) return 'citadel'
-  return 'sunset'
-}
-
-const dates = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
-function date(value: string | null) {
-  return value ? dates.format(new Date(value)) : 'Date unknown'
-}
-
-function Credit({ source = 'https://www.tvmaze.com/' }: { source?: string }) {
-  return <p className="credit">Data from <a href={source}>TVmaze</a> · <a href="https://www.tvmaze.com/api#licensing">CC BY-SA</a> · Adapted for display</p>
 }
 
 export function Discovery() {
@@ -107,12 +83,14 @@ function Episodes({ path }: { path: string }) {
   return <div ref={start} tabIndex={-1}>
     <Resource<Page<Episode>> path={path + '?page=' + page}>{data => <>
       {!data.items.length && <p className="feedback">No episodes listed yet.</p>}
+      <TrackedEpisodes episodes={data.items}>
       <div className="episode-grid">
         {data.items.map(episode => <div key={episode.id}>
           <strong>{episode.number === null ? 'Unnumbered' : 'Episode ' + episode.number}</strong>
           <span>{date(episode.airedOn)}</span>
         </div>)}
       </div>
+      </TrackedEpisodes>
       <Pager label="Episode pages" data={data} change={next => {
         setPage(next)
         start.current?.focus()
@@ -142,7 +120,7 @@ function Seasons({ showId }: { showId: number }) {
   }}</Resource>
 }
 
-export function ShowDetails({ id }: { id: string }) {
+export function ShowDetails({ id, session }: { id: string; session: Session | null }) {
   const section = useRef<HTMLElement>(null)
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -159,7 +137,9 @@ export function ShowDetails({ id }: { id: string }) {
       {show.summary && <details><summary>Show overview <span>May contain spoilers</span></summary>
         <p>{show.summary}</p></details>}
       <Credit source={show.sourceUrl} />
-      <Seasons showId={show.id} />
+      <Tracker session={session} showId={show.id}>
+        <Seasons showId={show.id} />
+      </Tracker>
     </>}</Resource>
   </section>
 }

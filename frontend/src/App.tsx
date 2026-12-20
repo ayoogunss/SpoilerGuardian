@@ -1,3 +1,5 @@
+import type { Session } from './auth/session'
+import { Library } from './catalog/Library'
 import AccountControls from './auth/AccountControls'
 import { Discovery, ShowDetails } from './catalog/Catalog'
 import { useEffect, useRef, useState } from 'react'
@@ -13,7 +15,9 @@ const features = [
 ]
 
 export default function App() {
+  const [session, setSession] = useState<Session | null>(null)
   const [hash, setHash] = useState(location.hash)
+  const library = hash === '#watchlist'
   const showId = /^#show\/(\d+)$/.exec(hash)?.[1]
   useEffect(() => {
     const navigate = () => setHash(location.hash)
@@ -26,18 +30,20 @@ export default function App() {
       catalog?.focus({ preventScroll: true })
       catalog?.scrollIntoView()
     }
-    document.title = showId ? 'SpoilerGuardian · Episode guide' : 'SpoilerGuardian · Discover shows'
-  }, [hash, showId])
+    if (library) window.scrollTo(0, 0)
+    document.title = library ? 'SpoilerGuardian · My watchlist' : showId ? 'SpoilerGuardian · Episode guide' : 'SpoilerGuardian · Discover shows'
+  }, [hash, showId, library])
   const dialog = useRef<HTMLDialogElement>(null)
   return (
     <>
       <header>
         <a className="brand" href="#"><img width="34" height="38" src="/shield.svg" alt="" /><span>Spoiler<em>Guardian</em></span></a>
-        <AccountControls />
+        <AccountControls session={session} setSession={setSession} />
       </header>
       <main>
-        {showId && <ShowDetails key={showId} id={showId} />}
-        <div hidden={!!showId}>
+        {library && <Library key={session?.account.id} session={session} />}
+        {showId && <ShowDetails session={session} key={showId + ':' + session?.account.id} id={showId} />}
+        <div hidden={!!showId || library}>
           <section className="hero">
             <img className="banner" src="/split-banner.webp" width="2061" height="763" alt="A live-action TV hero at sunset faces an anime swordswoman against a pink skyline." fetchPriority="high" />
             <p className="label">Community preview</p>
@@ -67,8 +73,8 @@ export default function App() {
       <dialog ref={dialog} aria-labelledby="example">
         <p className="label">Planned feature</p>
         <h2 id="example">Skipped an episode?</h2>
-        <p>Imagine you’ve seen episodes 1, 2 and 4. A thread about episode 3 stays locked, even if you’ve already watched episode 4.</p>
-        <p>Mark episode 3 as watched and its discussion unlocks. A thread that also mentions episode 5 stays protected.</p>
+        <p>Imagine you’ve seen episodes 1, 2 and 4. Discussions for episodes 3 and 4 both stay locked because you skipped episode 3.</p>
+        <p>Mark episode 3 as watched and both discussions unlock. A thread that also mentions episode 5 stays protected.</p>
         <form method="dialog"><button className="primary">Got it</button></form>
       </dialog>
     </>

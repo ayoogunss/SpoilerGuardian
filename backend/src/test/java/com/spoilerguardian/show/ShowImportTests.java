@@ -67,14 +67,14 @@ class ShowImportTests {
                 new TvMazeClient.Season(source, 1, null, null),
                 new TvMazeClient.Season(source - 1, 2, "Return", null)));
         when(client.episodes(source)).thenReturn(List.of(
-                new TvMazeClient.Episode(source, 1, 1, "Pilot", null),
-                new TvMazeClient.Episode(source - 1, 2, 1, "Return", LocalDate.of(2025, 1, 1)),
-                new TvMazeClient.Episode(source - 2, 2, null, null, null),
-                new TvMazeClient.Episode(source - 3, 2, null, null, null)));
+                new TvMazeClient.Episode(source, 1, 1, "Pilot", null, "regular"),
+                new TvMazeClient.Episode(source - 1, 2, 1, "Return", LocalDate.of(2025, 1, 1), "regular"),
+                new TvMazeClient.Episode(source - 2, 2, null, null, null, "insignificant_special"),
+                new TvMazeClient.Episode(source - 3, 2, null, null, null, "insignificant_special")));
         var service = new ShowService(client, repository);
         long show = service.importShow(source);
         String sql = """
-                SELECT s.id AS season_id, e.id AS episode_id, s.season_number, e.episode_number, e.title, e.aired_on
+                SELECT s.id AS season_id, e.id AS episode_id, s.season_number, e.episode_number, e.title, e.aired_on, e.episode_type
                 FROM seasons s JOIN episodes e ON e.season_id = s.id
                 WHERE s.show_id = ? ORDER BY e.tvmaze_id DESC
                 """;
@@ -82,7 +82,7 @@ class ShowImportTests {
         assertThat(rows).hasSize(4);
         assertThat(rows.get(0)).containsEntry("season_number", 1).containsEntry("episode_number", 1);
         assertThat(rows.get(1)).containsEntry("season_number", 2).containsEntry("episode_number", 1);
-        assertThat(rows.get(2).get("episode_number")).isNull();
+        assertThat(rows.get(2)).containsEntry("episode_number", null).containsEntry("episode_type", "insignificant_special");
         service.importShow(source);
         assertThat(jdbc.queryForList(sql, show)).isEqualTo(rows);
     }
@@ -93,8 +93,8 @@ class ShowImportTests {
         when(client.seasons(source)).thenReturn(List.of(
                 new TvMazeClient.Season(source, 1, null, null),
                 new TvMazeClient.Season(source - 1, 2, null, null)));
-        when(client.episodes(source)).thenReturn(List.of(new TvMazeClient.Episode(source, 1, 1, "First", null)))
-                .thenReturn(List.of(new TvMazeClient.Episode(source, 2, 1, "Wrong", null)));
+        when(client.episodes(source)).thenReturn(List.of(new TvMazeClient.Episode(source, 1, 1, "First", null, "regular")))
+                .thenReturn(List.of(new TvMazeClient.Episode(source, 2, 1, "Wrong", null, "regular")));
         var service = new ShowService(client, repository);
         service.importShow(source);
         assertThatThrownBy(() -> service.importShow(source)).isInstanceOf(DataIntegrityViolationException.class);

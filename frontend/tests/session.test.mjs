@@ -67,3 +67,33 @@ test('logout after access expiry renews once before retrying', async t => {
   await session.logout()
   assert.deepEqual(calls, ['logout', 'refresh', 'logout'])
 })
+
+test('concurrent private reads share one renewal and use the replacement token', async t => {
+  let rotations = 0
+  mockApi(t, (route, options) => {
+    if (route === 'refresh') {
+      rotations++
+      return Response.json({ ...tokens, accessToken: 'next' })
+    }
+    assert.equal(options.cache, 'no-store')
+    assert.equal(options.redirect, 'error')
+    return options.headers.get('Authorization') === 'Bearer next'
+      ? Response.json({}) : new Response(null, { status: 401 })
+  })
+  const session = await login('viewer@example.com', 'test password', assert.fail)
+  const results = await Promise.all([session.api('/api/watchlist'), session.api('/api/progress/shows')])
+  assert(results.every(result => result.ok))
+  assert.equal(rotations, 1)
+  await assert.rejects(session.api('https://example.org/api/watchlist'))
+})
+
+test('a late private response cannot return data after logout', async t => {
+  const late = Promise.withResolvers()
+  mockApi(t, route => route === 'logout' ? new Response(null, { status: 204 }) : late.promise)
+  const session = await login('viewer@example.com', 'test password', assert.fail)
+  const read = session.api('/api/watchlist')
+  await Promise.resolve()
+  await session.logout()
+  late.resolve(Response.json({ title: 'private' }))
+  await assert.rejects(read, /Session ended/)
+})

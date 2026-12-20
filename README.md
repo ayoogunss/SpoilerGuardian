@@ -4,7 +4,7 @@ A planned community for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 3 includes authentication, TVmaze imports, show discovery and episode browsing. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. Viewing progress and spoiler authorization are upcoming work. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 4 implementation is complete. Authentication, TVmaze imports, discovery, episode browsing and the private watchlist API are implemented. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. The private progress API tracks individual episodes. The backend protects episode titles with sequential authorization. React supports watchlists, viewing history, episode checkboxes and confirmed one-time title reveals. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -83,7 +83,7 @@ npm run build
 npm run dev
 ```
 
-Open [the local preview](http://127.0.0.1:5173). Vite forwards catalog, status and authentication requests to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
+Open [the local preview](http://127.0.0.1:5173). Vite forwards catalog, watchlist, progress, spoiler, status and authentication requests to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
 
 To check recovery, block the health request in browser developer tools, reload, unblock it and select **Retry**. Confirm the status returns to online. Use Escape to close the example dialog. The production build writes static files to `frontend/dist`. A deployed server will need to route the API and health paths to Spring Boot.
 
@@ -123,13 +123,81 @@ docker compose exec db psql -U postgres -d spoilerguardian -c 'SELECT version, d
 
 Usernames and emails preserve spelling and are unique ignoring case. PostgreSQL assigns IDs, defaults new accounts to USER and maintains timestamps. The application can read users and write username, email and password_hash. Role changes require separate authorization and database privileges. For deployment, run migrations separately so the web process does not need migration credentials.
 
+## Watchlists and viewing progress
+
+[V4](backend/src/main/resources/db/migration/V4__create_watchlist_and_progress.sql) stores one watchlist entry per user and show, and one watched marker per user and episode. Removing a saved show preserves watched markers. Watching episodes 1 and 3 leaves episode 2 unmarked. Local episode IDs also distinguish two seasons that each start with episode 1.
+
+```mermaid
+erDiagram
+    USERS ||--o{ WATCHLIST_ENTRIES : saves
+    SHOWS ||--o{ WATCHLIST_ENTRIES : appears_in
+    USERS ||--o{ WATCHED_EPISODES : marks
+    EPISODES ||--o{ WATCHED_EPISODES : identifies
+```
+
+The database prevents duplicate pairs and invalid references. The shared application role can read and delete rows across users. Every watchlist query that touches personal data scopes it to the user ID from the validated JWT.
+
+### Private watchlist API
+
+Send `Authorization: Bearer <accessToken>` on each request. Use a local show ID from `GET /api/shows`. No user ID or request body is needed. Client-supplied owner fields have no effect.
+
+| Request | Result |
+| --- | --- |
+| GET /api/watchlist?page=0&size=20 | 200 with items, page, size and hasNext. Each item contains id (local show ID), title, premieredOn, sourceUrl and addedAt. |
+| PUT /api/watchlist/{showId} | 204 for a new or existing entry. Saving again preserves addedAt. An unknown show returns 404. |
+| DELETE /api/watchlist/{showId} | 204 even if the entry was absent. Viewing history is unchanged. |
+
+Lists use newest first, breaking timestamp ties by descending show ID. Pages start at 0 and sizes range from 1 to 100. List responses use `Cache-Control: no-store`. Invalid IDs or paging values return 400. Missing, invalid or revoked credentials return 401.
+
+Run `./mvnw -Dtest=ViewingSchemaTests,WatchlistHttpTests test` from backend with the database setup above.
+
+### Try the viewing flow
+
+1. Log in, open Breaking Bad from Discover shows, then select **Add to watchlist**.
+2. Mark episode 2 first. Both titles stay locked. **Locked · Reveal** asks for confirmation before requesting a single title. Choose **Keep locked** to cancel.
+3. Mark episode 1. The first two titles now offer **Show title**. Uncheck episode 1 and both titles lock again. Progress changes clear displayed titles.
+4. Open **Watchlist** in the header. Remove the show, then switch to **Viewing history**. The episode markers remain. Sign out to clear private views.
+
+The browser keeps session credentials in memory. Reloading requires signing in again. Saved shows and watched episodes persist in PostgreSQL.
+
+### Private progress API
+
+Use the same bearer token as the watchlist. Show and episode IDs are local catalog IDs. All progress reads use `Cache-Control: no-store`.
+
+| Request | Result |
+| --- | --- |
+| PUT /api/progress/episodes/{id} | 204 marks the episode watched, including a special. Unknown episode returns 404. |
+| DELETE /api/progress/episodes/{id} | 204 removes the marker if present. Both writes are safe to repeat. |
+| GET /api/progress/shows/{id} | 200 with summary, watchedEpisodeIds and the viewer’s saved flag, or 404 for an unknown show. |
+| GET /api/progress/shows?page=0&size=20 | Alphabetical page of summaries for shows with at least one marker. Same page limits as watchlists. |
+
+A summary contains showId, title, watchedRegular, totalRegular and status. Only regular episodes with an air date on or before today in UTC count. Specials, undated episodes and future episodes can be marked separately. None increase either count. A show with no eligible watched episodes is NOT_STARTED, even if a special is marked. Some eligible episodes watched means IN_PROGRESS. All eligible episodes watched means COMPLETED if at least one qualifies. New releases can change this on the next read. Completion never grants spoiler access by itself.
+
+[V5](backend/src/main/resources/db/migration/V5__store_episode_type.sql) stores TVmaze episode types. Run the demo import again after upgrading from V4 to populate older rows. Any missing or unsupported type makes the show status UNKNOWN until refreshed. Run `./mvnw -Dtest=ProgressHttpTests test` with the database configuration above.
+
+### Sequential spoiler protection
+
+For normal access, a viewer must have marked the requested episode and every earlier regular episode in the imported catalog as watched. Order uses season number then episode number, independent of when the viewer recorded each marker. Watching 1, 2 and 4 leaves both 3 and 4 locked. Filling the gap unlocks 4 on the next request. Removing the marker locks it again. The rule depends on catalog completeness and cannot detect episodes absent from the provider.
+
+Specials never block regular episodes. To read a special normally, watch it and all regular episodes from earlier seasons and through its air date in the same season. A missing date makes the check conservative. Only known later dates can be skipped within that season.
+
+| Authenticated request | Behavior |
+| --- | --- |
+| GET /api/spoilers/episodes/{id}/access?ids=1,2 | Return id, unlocked and special flags for up to 20 requested episode IDs in the anchor episode’s season. No titles are included. |
+| GET /api/spoilers/episodes/{id} | Return the local episode ID and nullable title only when sequential access passes. |
+| POST /api/spoilers/episodes/{id}/reveal | Explicitly reveal this title in this response only. No request body, saved permission or progress change. |
+
+Use the local episode ID and bearer token. All three routes require a valid session (401 otherwise). Unknown target or anchor IDs return 404. A denied title request returns 403 with an empty body. Each title request rechecks the policy independently of the page flags. Success uses Cache-Control no-store. Unknown target types and unnumbered regular targets stay locked even on reveal. Start with `--spoilers.allow-reveal=false` to disable one-time reveals. Query parameters cannot request a reveal on GET.
+
+The public episode list omits all titles and summaries. This checkpoint covers episode titles only. Discussion content, classification status, feeds and live events need their own checks as those features are built. Run `./mvnw -Dtest=SequentialPolicyTests,SpoilerHttpTests test` in backend with the database setup above.
+
 ## TV catalog
 
 [V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. The discovery UI uses original SVG landscapes for these two series and a sunset illustration for other shows.
 
 ### Try discovery
 
-Select **Discover shows** on the home page. Search for `clover`, open Black Clover, and choose a season. Use **Next** for more episodes. The show overview is collapsed by default and may include plot details. Its text is public. Progress-based authorization is upcoming. **Back to shows** preserves the current filter within the tab. Show links use a URL fragment such as `#show/22` with the local database ID.
+Select **Discover shows** on the home page. Search for `clover`, open Black Clover, and choose a season. Use **Next** for more episodes. The show overview is collapsed by default and may include plot details. Its text is public. Episode titles are available separately through the protected API. **Back to shows** preserves the current filter within the tab. Show links use a URL fragment such as `#show/22` with the local database ID.
 
 ### Optional browser test
 
@@ -143,6 +211,12 @@ NODE_PATH="$tools_dir/node_modules" node tests/catalog.browser.cjs
 ```
 
 Set `CATALOG_URL` if Vite uses a different address. This test assumes five Breaking Bad seasons, at least two Black Clover seasons and a second page of episodes in season one. It checks mobile and desktop widths, search, navigation, overview visibility, refresh and retry after a simulated HTTP 503.
+
+For signed-in checks, run the following command with the same browser setup. This creates two **persistent local test accounts** with random credentials and signs them out. Use a development database with the demo import refreshed after V5. The test assumes 62 eligible regular episodes for Breaking Bad.
+
+```bash
+NODE_PATH="$tools_dir/node_modules" node tests/viewing.browser.cjs
+```
 
 ### Public catalog API
 
@@ -215,7 +289,7 @@ Maven should report Java 21. The final command requires a running Docker engine.
 
 A Java 21 and Spring Boot API will serve a React and TypeScript client. PostgreSQL will store viewing history and discussions. Flyway will manage schema changes. Redis and WebSockets will follow once access controls are tested.
 
-The key design challenge is watching out of order. Watching episode 5 alone must leave episode 4 protected. The same access rules will apply to feeds, search, notifications and live updates.
+The key design challenge is watching out of order. Watching episode 5 alone leaves both 4 and 5 protected until the earlier regular episodes are watched. The same access rules will apply to feeds, search, notifications and live updates.
 
 ## Contributing
 

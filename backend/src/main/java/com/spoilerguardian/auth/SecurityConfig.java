@@ -42,8 +42,16 @@ class SecurityConfig {
                                 "/api/shows/{id}/seasons", "/api/shows/{id}/seasons/{number}/episodes").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                                 "/api/auth/refresh").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/watchlist").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/watchlist/{showId}").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/watchlist/{showId}").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/progress/shows", "/api/progress/shows/{id}").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/progress/episodes/{id}").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/progress/episodes/{id}").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/spoilers/episodes/{id}",
+                                "/api/spoilers/episodes/{id}/access").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/spoilers/episodes/{id}/reveal").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> {}))
                 .build();

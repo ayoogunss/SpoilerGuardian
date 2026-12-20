@@ -67,6 +67,39 @@ export async function login(email: string, password: string, onExpired: () => vo
     return pending
   }
 
+  async function api(path: string, method = 'GET', signal?: AbortSignal) {
+    if (!/^\/api\/(watchlist|progress|spoilers)([/?]|$)/.test(path)) throw new Error('Invalid private route')
+    const timeout = AbortSignal.timeout(12000)
+    const send = (token: string) => fetch(path, {
+      method, headers: new Headers({ Authorization: 'Bearer ' + token }),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+      credentials: 'omit', redirect: 'error', cache: 'no-store',
+    })
+    await pending
+    if (closed) throw new AuthError('Session ended')
+    const used = tokens.accessToken
+    let result = await send(used)
+    if (result.status === 401 && !closed) {
+      try {
+        if (tokens.accessToken === used) await renew()
+      } catch {
+        if (!closed) {
+          closed = true
+          onExpired()
+        }
+        throw new AuthError('Session ended')
+      }
+      if (!closed) result = await send(tokens.accessToken)
+      if (result.status === 401 && !closed) {
+        closed = true
+        clearTimeout(timer)
+        onExpired()
+      }
+    }
+    if (closed) throw new AuthError('Session ended')
+    return result
+  }
+
   async function logout() {
     closed = true
     clearTimeout(timer)
@@ -85,9 +118,11 @@ export async function login(email: string, password: string, onExpired: () => vo
     const account: Account = await profile.json()
     if (!account?.username || !account.role) throw new Error()
     schedule()
-    return { account, logout }
+    return { account, logout, api }
   } catch {
     await logout().catch(() => {})
     throw new AuthError('Could not load your profile. Please log in again.')
   }
 }
+
+export type Session = Awaited<ReturnType<typeof login>>
