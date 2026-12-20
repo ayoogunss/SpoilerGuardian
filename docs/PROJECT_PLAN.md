@@ -4,17 +4,43 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 4 on local `spoiler-guards`, branched from merged main `9fafa16`. Keep changes local until the student approves publishing.
+Day 4 on `spoiler-guards`, branched from merged main `9fafa16`. Check the [Day 4 pull request](https://github.com/ayoogunss/SpoilerGuardian/pulls?q=is%3Apr+head%3Aspoiler-guards) for review and merge status.
 
 - [x] 4A. Migrate and verify saved shows and watched episode markers in PostgreSQL.
-- [ ] 4B. Implement private watchlist APIs with authenticated owner, repeat requests and cross-user tests.
-- [ ] 4C. Mark and unmark individual episodes. Derive in-progress and completed views. Decide how unaired episodes and specials count.
-- [ ] 4D. Implement deterministic spoiler policy, explicit reveal scope, automatic unlock and denial tests for missing or uncertain classifications.
-- [ ] 4E. Integrate React watchlists and progress. Verify with two accounts before PR review.
+- [x] 4B. Implement private watchlist APIs with authenticated owner, repeat requests and cross-user tests.
+- [x] 4C. Mark and unmark individual episodes. Derive in-progress and completed views. Decide how unaired episodes and specials count.
+- [x] 4D. Implement deterministic spoiler policy, explicit reveal scope, automatic unlock and denial tests for missing or uncertain classifications.
+- [x] 4E. Integrate React watchlists and progress. Verify with two accounts before PR review.
+
+### Day 4 checkpoint 4E
+
+Day 4 implementation complete. The student approved publishing the branch and opening the PR. Obtain separate approval before merging. Wait for confirmation before starting Day 5 from merged main.
+
+React shares the in-memory login session across the account controls, watchlist and episode guide. Private reads use no-store. Changing accounts unmounts the private views. The progress response includes a saved flag. The guide fetches lock and special flags for at most 20 same-season episodes in one request. Title reads recheck the policy. A reveal needs a separate confirmation, never marks progress, and clears on hide, navigation, progress update or logout. Other open sessions do not receive live changes yet.
+
+On 2026-12-20 Maven verify passed 81 backend tests. Five Node session tests and the frontend production build passed. Chromium catalog checks passed at 1366, 375 and 320 px. Two runs of the viewing browser test used 1280 and 320 px, with two new local accounts per run. Verified skipped episodes, unlock and relock, reveal confirmation, removal preserving history, logout and account isolation. The final run also verified Space and focus retention. See README for setup. Four random test accounts remain in local PostgreSQL.
+
+### Day 4 checkpoint 4D
+
+The student chose B, sequential protection for everyone. Normal reads require the requested episode and every earlier regular episode in the same show, including earlier seasons. Optional specials use air dates within their own season. The rule assumes the imported catalog contains the relevant episodes. The server checks progress and loads an allowed title in one repeatable-read snapshot. Explicit POST reveals only that title for one response, with no progress change. Disable via spoilers.allow-reveal=false. Unknown target types stay locked. See README for details.
+
+Maven verify passed on PostgreSQL with six SequentialPolicyTests and five SpoilerHttpTests covering gaps, relocking, season boundaries, optional specials, ambiguous types, two viewers, missing sessions and explicit reveals. Frontend build and three session tests passed. Day 5 must check every episode referenced by a discussion revision and deny unclassified content. Never reuse the title reveal to expose posts.
+
+### Day 4 checkpoint 4C
+
+The student chose option B. Track individual specials but never require them for completion. V5 stores the TVmaze type independently of numbering. Count only regular episodes with a known air date through today (UTC). New releases can reopen completed shows. Zero qualifying episodes never imply completion. Unknown types yield UNKNOWN until refreshed. Exact watched IDs remain independent of completion status. Use those IDs in 4D. See README for private routes and status definitions.
+
+On 2026-12-20 Maven verify passed 68 backend tests, including six ProgressHttpTests. Three frontend session tests and the production build passed. The refreshed local PostgreSQL demo has 62 eligible episodes out of 63 for Breaking Bad and 182 out of 185 for Black Clover, with three specials overall and no unknown types.
+
+### Day 4 checkpoint 4B
+
+Private GET /api/watchlist and PUT or DELETE /api/watchlist/{showId} use the verified JWT subject. Scope all personal queries to that viewer. PostgreSQL handles duplicate saves with ON CONFLICT DO NOTHING. The list uses no-store and shares the catalog Page response. The Vite proxy forwards watchlist routes. React controls remain scheduled for 4E.
+
+On 2026-12-20 Maven test passed 62 backend tests on PostgreSQL, including six WatchlistHttpTests covering invalid sessions, repeat operations, two-account isolation, paging, invalid inputs and logout. Frontend session tests (3) and production build passed.
 
 ### Day 4 checkpoint 4A
 
-On 2026-12-20 Maven test passed all 56 backend tests on Java 21 and PostgreSQL 16.16, including eight transactional ViewingSchemaTests. No failures, errors or skips. Next is 4B after student confirmation.
+On 2026-12-20 Maven test passed all 56 backend tests on Java 21 and PostgreSQL 16.16, including eight transactional ViewingSchemaTests. No failures, errors or skips.
 
 V4 keeps watchlist membership independent of watched episodes. Composite primary keys prevent duplicate pairs. Catalog references use stable local IDs. Deleting a user cascades to their markers. Removing a watchlist entry preserves progress. PostgreSQL assigns timestamps and indexes recent entries by viewer. The shared application role cannot update ownership, but must still scope reads, inserts and deletes to the authenticated viewer in the service and repository.
 
@@ -164,7 +190,7 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 - [x] 2. Spring Security, hashed passwords, JWT expiry, refresh rotation and revocation, protected routes and current account lookup. Test invalid and expired tokens.
 - [ ] Follow-up: editable profiles, account settings and authorization tests for future privileged routes.
 - [x] 3. User and catalog models, permitted TV and anime metadata and original artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
-- [ ] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
+- [x] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
 - [ ] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
 - [ ] 6. Authenticated WebSockets, reconnect, live comments and notifications. Test simultaneous viewers, unauthorized subscriptions, cached responses and Redis outages.
 - [ ] 7. Async baseline classifier with episode evidence, confidence, job states, timeouts, retries and failure tests. Evaluate labeled examples and document blind spots before considering Python or AI.

@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import { AuthError, login, register } from './session'
+import { AuthError, login, register, type Session } from './session'
 import './account.css'
 
 type Mode = 'login' | 'register' | 'account'
-type Session = Awaited<ReturnType<typeof login>>
+type Props = { session: Session | null; setSession: (value: Session | null) => void }
 
-export default function AccountControls() {
+export default function AccountControls({ session, setSession }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<Mode | null>(null)
-  const [session, setSession] = useState<Session | null>(null)
   const [email, setEmail] = useState('')
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -86,8 +85,9 @@ export default function AccountControls() {
 
   return (
     <div className="account-controls">
+      {session && <a href="#watchlist" className="library-link">Watchlist</a>}
       {session ? (
-        <button className="account-button" aria-haspopup="dialog" onClick={() => change('account')}>
+        <button className="account-button" aria-label={session.account.username} aria-haspopup="dialog" onClick={() => change('account')}>
           <b aria-hidden="true">{session.account.username[0].toUpperCase()}</b>
           <span>{session.account.username}</span>
         </button>
