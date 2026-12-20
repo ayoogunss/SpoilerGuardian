@@ -4,7 +4,23 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 3 implementation is complete on `TV-catalog` (case sensitive), branched from `main` at `2ea6178`. The catalog history covers imports (`42fa0eb`), read APIs (`02a8b11`) and discovery (`ae9c1c1`). Check the [catalog pull request status](https://github.com/ayoogunss/SpoilerGuardian/pulls?q=is%3Apr+head%3ATV-catalog) before resuming. Review with the student and obtain approval before merging. Start Day 4 from updated, merged `main` only after confirmation.
+Day 4 on local `spoiler-guards`, branched from merged main `9fafa16`. Keep changes local until the student approves publishing.
+
+- [x] 4A. Migrate and verify saved shows and watched episode markers in PostgreSQL.
+- [ ] 4B. Implement private watchlist APIs with authenticated owner, repeat requests and cross-user tests.
+- [ ] 4C. Mark and unmark individual episodes. Derive in-progress and completed views. Decide how unaired episodes and specials count.
+- [ ] 4D. Implement deterministic spoiler policy, explicit reveal scope, automatic unlock and denial tests for missing or uncertain classifications.
+- [ ] 4E. Integrate React watchlists and progress. Verify with two accounts before PR review.
+
+### Day 4 checkpoint 4A
+
+On 2026-12-20 Maven test passed all 56 backend tests on Java 21 and PostgreSQL 16.16, including eight transactional ViewingSchemaTests. No failures, errors or skips. Next is 4B after student confirmation.
+
+V4 keeps watchlist membership independent of watched episodes. Composite primary keys prevent duplicate pairs. Catalog references use stable local IDs. Deleting a user cascades to their markers. Removing a watchlist entry preserves progress. PostgreSQL assigns timestamps and indexes recent entries by viewer. The shared application role cannot update ownership, but must still scope reads, inserts and deletes to the authenticated viewer in the service and repository.
+
+## Day 3 (complete)
+
+Merged [PR #2](https://github.com/ayoogunss/SpoilerGuardian/pull/2) at `9fafa16`. The catalog history covers imports (`42fa0eb`), read APIs (`02a8b11`) and discovery (`ae9c1c1`).
 
 - [x] 3A. Verify provider coverage and create the normalized catalog schema with PostgreSQL tests.
 - [x] 3B. Build the Java TVmaze client and show persistence. Test repeat imports, sanitized plain-text summaries, missing fields, timeouts, 429 backoff and failures using fixtures.

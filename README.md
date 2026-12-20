@@ -123,6 +123,20 @@ docker compose exec db psql -U postgres -d spoilerguardian -c 'SELECT version, d
 
 Usernames and emails preserve spelling and are unique ignoring case. PostgreSQL assigns IDs, defaults new accounts to USER and maintains timestamps. The application can read users and write username, email and password_hash. Role changes require separate authorization and database privileges. For deployment, run migrations separately so the web process does not need migration credentials.
 
+## Watchlists and viewing progress
+
+[V4](backend/src/main/resources/db/migration/V4__create_watchlist_and_progress.sql) stores one watchlist entry per user and show, and one watched marker per user and episode. Removing a saved show preserves watched markers. Watching episodes 1 and 3 leaves episode 2 unmarked. Local episode IDs also distinguish two seasons that each start with episode 1.
+
+```mermaid
+erDiagram
+    USERS ||--o{ WATCHLIST_ENTRIES : saves
+    SHOWS ||--o{ WATCHLIST_ENTRIES : appears_in
+    USERS ||--o{ WATCHED_EPISODES : marks
+    EPISODES ||--o{ WATCHED_EPISODES : identifies
+```
+
+The database prevents duplicate pairs and invalid references. The shared application role can read and delete rows across users, so upcoming private APIs must take the user ID from Spring Security and scope every query to that user. No viewing routes are exposed yet. Run `./mvnw -Dtest=ViewingSchemaTests test` from backend with the database setup above.
+
 ## TV catalog
 
 [V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. The discovery UI uses original SVG landscapes for these two series and a sunset illustration for other shows.
