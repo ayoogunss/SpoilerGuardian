@@ -83,7 +83,7 @@ npm run build
 npm run dev
 ```
 
-Open [the local preview](http://127.0.0.1:5173). Vite forwards the two public status requests and the five authentication routes to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
+Open [the local preview](http://127.0.0.1:5173). Vite forwards catalog, status and authentication requests to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
 
 To check recovery, block the health request in browser developer tools, reload, unblock it and select **Retry**. Confirm the status returns to online. Use Escape to close the example dialog. The production build writes static files to `frontend/dist`. A deployed server will need to route the API and health paths to Spring Boot.
 
@@ -125,7 +125,25 @@ Usernames and emails preserve spelling and are unique ignoring case. PostgreSQL 
 
 ## TV catalog
 
-[V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. Catalog endpoints and the discovery UI are pending.
+[V3](backend/src/main/resources/db/migration/V3__create_tv_catalog.sql) defines the catalog. The optional demo imports [Breaking Bad](https://www.tvmaze.com/shows/169/breaking-bad) and [Black Clover](https://www.tvmaze.com/shows/31396/black-clover), including seasons and episodes. The discovery UI is pending.
+
+### Public catalog API
+
+All routes below read local PostgreSQL data and require no login. Start with [a title search](http://127.0.0.1:8080/api/shows?query=breaking). Use the returned local show `id` and the season `number` in subsequent requests. A fresh database has no shows until the demo import runs.
+
+| GET route | Response |
+| --- | --- |
+| `/api/shows` | Page of shows with id, title, premieredOn and sourceUrl |
+| `/api/shows?query=breaking` | Same fields, filtered by case-insensitive literal title substring (up to 100 characters) |
+| `/api/shows/{id}` | One show with additional summary and genres |
+| `/api/shows/{id}/seasons` | Page of seasons with id, number and premieredOn |
+| `/api/shows/{id}/seasons/{number}/episodes` | Page of episodes with id, number and airedOn |
+
+Lists accept `page` (zero-based, default 0) and `size` (1–100, default 20). For example, an empty response is `{"items":[],"page":0,"size":20,"hasNext":false}`. Increment page while hasNext is true. Shows sort by title then ID. Seasons and episodes sort by number, with unnumbered episodes last. Dates and episode numbers may be null. Public season and episode data excludes titles and summaries. Show descriptions are provider text and may mention plot details.
+
+Invalid parameters return HTTP 400. A missing show or season returns 404. Existing collections without matching records return 200 with an empty items array.
+
+### Import the demo catalog
 
 For a live import, follow the backend setup above and replace the server launch command with this one from `backend`.
 

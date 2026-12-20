@@ -4,13 +4,19 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 3 on `TV-catalog` (case sensitive), branched from merged main `2ea6178`. Checkpoint 3C imports complete. Next up after confirmation is the catalog read API. Keep Day 3 changes local until the student approves publishing.
+Day 3 on `TV-catalog` (case sensitive), branched from merged main `2ea6178`. Checkpoint 3C complete. Wait for confirmation before 3D. Keep Day 3 changes local until the student approves publishing.
 
 - [x] 3A. Verify provider coverage and create the normalized catalog schema with PostgreSQL tests.
 - [x] 3B. Build the Java TVmaze client and show persistence. Test repeat imports, sanitized plain-text summaries, missing fields, timeouts, 429 backoff and failures using fixtures.
 - [x] 3C. Import seasons and episodes.
-- [ ] 3C continued. Expose paginated show search and details with episode navigation. Keep potentially revealing episode summaries out of public DTOs.
+- [x] 3C continued. Expose paginated show search and details with episode navigation. Keep potentially revealing episode summaries out of public DTOs.
 - [ ] 3D. Build the React discovery and detail pages with attribution, permitted artwork or original fallbacks and browser checks.
+
+### Day 3 checkpoint 3C — catalog API
+
+Public GET routes use CatalogController, CatalogService, CatalogRepository and explicit CatalogViews records. See README for paths and response fields. Season and episode responses omit titles and summaries. Show detail includes the provider overview, which can reveal plot details. Consider making that text opt-in in the UI. Pagination fetches one extra row for hasNext. Offset pagination and literal substring search are simple for the small local catalog. Revisit with measurements before scaling.
+
+On 2026-12-20 Maven verify passed 48 backend tests, including eight new catalog HTTP tests with Spring Security and PostgreSQL. Three frontend session tests and npm run build passed. A live check through Vite on port 5189 and the packaged backend on port 8080 verified browse, search, details, seasons and 15 episode pages. Breaking Bad returned 63 distinct episode IDs and Black Clover 185. Every episode had only id, number and airedOn. Temporary servers stopped.
 
 ### Day 3 checkpoint 3C — imports
 
