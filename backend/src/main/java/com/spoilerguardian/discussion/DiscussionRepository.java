@@ -13,21 +13,21 @@ class DiscussionRepository {
 
     DiscussionRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    Optional<Long> insert(long episodeId, long authorId, UUID requestId, String body) {
+    Optional<Long> insert(long episodeId, long authorId, UUID requestId, String body, Long parentId) {
         jdbc.update("INSERT INTO discussions (episode_id) VALUES (?) ON CONFLICT DO NOTHING", episodeId);
         var ids = jdbc.queryForList("""
-                INSERT INTO posts (episode_id, author_id, request_id) VALUES (?, ?, ?)
+                INSERT INTO posts (episode_id, author_id, request_id, parent_id) VALUES (?, ?, ?, ?)
                 ON CONFLICT (author_id, request_id) DO NOTHING RETURNING id
-                """, Long.class, episodeId, authorId, requestId);
+                """, Long.class, episodeId, authorId, requestId, parentId);
         ids.forEach(id -> jdbc.update("INSERT INTO post_revisions (post_id,revision,body) VALUES (?,1,?)", id, body));
         return ids.stream().findFirst();
     }
 
-    Optional<Long> original(long episodeId, long authorId, UUID requestId, String body) {
+    Optional<Long> original(long episodeId, long authorId, UUID requestId, String body, Long parentId) {
         return jdbc.queryForList("""
                 SELECT p.id FROM posts p JOIN post_revisions r ON r.post_id=p.id AND r.revision=1
-                WHERE p.author_id=? AND p.request_id=? AND p.episode_id=? AND r.body=?
-                """, Long.class, authorId, requestId, episodeId, body).stream().findFirst();
+                WHERE p.author_id=? AND p.request_id=? AND p.episode_id=? AND r.body=? AND p.parent_id IS NOT DISTINCT FROM ?
+                """, Long.class, authorId, requestId, episodeId, body, parentId).stream().findFirst();
     }
 
     record Current(long authorId, int revision) {}
@@ -55,14 +55,15 @@ class DiscussionRepository {
 
     List<DiscussionService.Pending> pending(long episode, long reviewer, long before, int limit) {
         return jdbc.query("""
-                SELECT p.id,r.revision,r.body FROM posts p
+                SELECT p.id,r.revision,r.body,p.parent_id FROM posts p
                 JOIN LATERAL (SELECT revision,body FROM post_revisions WHERE post_id=p.id
                     ORDER BY revision DESC LIMIT 1) r ON true
                 WHERE p.episode_id=? AND p.author_id<>? AND p.id<?
+                  AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM approved_posts WHERE id=p.parent_id))
                   AND NOT EXISTS (SELECT 1 FROM post_reviews v WHERE v.post_id=p.id AND v.revision=r.revision)
                 ORDER BY p.id DESC LIMIT ?
-                """, (rs, row) -> new DiscussionService.Pending(rs.getLong(1), rs.getInt(2), rs.getString(3)),
-                episode, reviewer, before, limit);
+                """, (rs, row) -> new DiscussionService.Pending(rs.getLong(1), rs.getInt(2), rs.getString(3),
+                rs.getObject(4, Long.class)), episode, reviewer, before, limit);
     }
 
     boolean isModerator(long userId) {
@@ -82,54 +83,67 @@ class DiscussionRepository {
                 """, Long.class, postId, revision, reviewer, decision).size() == 1;
     }
 
-    List<DiscussionService.Post> visible(long episodeId, long before, int limit) {
-        return jdbc.query("""
-                SELECT p.id,u.username,r.body,p.created_at FROM posts p JOIN users u ON u.id=p.author_id
-                JOIN LATERAL (SELECT revision,body FROM post_revisions WHERE post_id=p.id
-                    ORDER BY revision DESC LIMIT 1) r ON true
-                JOIN post_reviews v ON v.post_id=p.id AND v.revision=r.revision
-                WHERE p.episode_id=? AND p.id<? AND v.decision='EPISODE_ONLY'
-                ORDER BY p.id DESC LIMIT ?
-                """, (rs, row) -> new DiscussionService.Post(rs.getLong(1), rs.getString(2), rs.getString(3),
-                rs.getTimestamp(4).toInstant()), episodeId, before, limit);
+    List<DiscussionService.Post> visible(long viewer, long episodeId, Long parent, long cursor,
+                                         int limit, boolean oldest) {
+        // Only fixed SQL fragments vary. All client values use bound parameters.
+        String scope = parent == null ? "p.parent_id IS NULL" : "p.parent_id=?";
+        String order = oldest ? "p.id>? ORDER BY p.id ASC" : "p.id<? ORDER BY p.id DESC";
+        String sql = """
+                SELECT p.id,u.username,p.body,p.created_at,p.revision,p.author_id=?,
+                       (SELECT count(*) FROM post_reactions WHERE post_id=p.id),
+                       (SELECT reaction FROM post_reactions WHERE post_id=p.id AND user_id=?)
+                FROM approved_posts p JOIN users u ON u.id=p.author_id
+                WHERE p.episode_id=? AND %s AND %s LIMIT ?
+                """.formatted(scope, order);
+        Object[] args = parent == null ? new Object[]{viewer, viewer, episodeId, cursor, limit}
+                : new Object[]{viewer, viewer, episodeId, parent, cursor, limit};
+        return jdbc.query(sql, (rs, row) -> new DiscussionService.Post(rs.getLong(1), rs.getString(2),
+                rs.getString(3), rs.getTimestamp(4).toInstant(), rs.getInt(5), rs.getBoolean(6),
+                rs.getLong(7), rs.getString(8)), args);
     }
 
-    List<DiscussionService.Report> reports(long episode, long before, int limit) {
+    List<DiscussionService.Report> reports(long episode, long before, long moderator, int limit) {
         return jdbc.query("""
-                SELECT DISTINCT ON (r.post_id) r.post_id,r.reporter_id,r.reason,r.details,r.created_at
-                FROM post_reports r JOIN posts p ON p.id=r.post_id WHERE p.episode_id=? AND r.post_id<?
-                ORDER BY r.post_id DESC,r.created_at DESC,r.reporter_id LIMIT ?
-                """, (rs, row) -> new DiscussionService.Report(rs.getLong(1), rs.getLong(2), rs.getString(3),
-                rs.getString(4), rs.getTimestamp(5).toInstant()), episode, before, limit);
+                SELECT r.id,r.post_id,r.revision,p.body,r.reason,r.details,r.created_at
+                FROM post_reports r JOIN approved_posts p ON p.id=r.post_id AND p.revision=r.revision
+                WHERE p.episode_id=? AND r.id<? AND p.author_id<>? AND r.reporter_id<>?
+                  AND (p.parent_id IS NULL OR EXISTS (SELECT 1 FROM approved_posts WHERE id=p.parent_id))
+                  AND NOT EXISTS (SELECT 1 FROM report_decisions WHERE report_id=r.id)
+                ORDER BY r.id DESC LIMIT ?
+                """, (rs, row) -> new DiscussionService.Report(rs.getLong(1), rs.getLong(2), rs.getInt(3),
+                rs.getString(4), rs.getString(5), rs.getString(6), rs.getTimestamp(7).toInstant()),
+                episode, before, moderator, moderator, limit);
     }
 
-    boolean visibleInEpisode(long postId, long episodeId) {
+    boolean resolve(long report, long post, int revision, long moderator, String decision) {
+        return jdbc.update("""
+                INSERT INTO report_decisions(report_id, moderator_id, decision)
+                SELECT id, ?, ? FROM post_reports
+                WHERE id=? AND post_id=? AND revision=? AND reporter_id<>?
+                ON CONFLICT DO NOTHING
+                """, moderator, decision, report, post, revision, moderator) == 1;
+    }
+
+    boolean visibleInEpisode(long postId, long episodeId, boolean rootOnly) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(
-                    SELECT 1 FROM posts p JOIN post_reviews v ON v.post_id=p.id AND v.decision='EPISODE_ONLY'
-                    JOIN post_revisions r ON r.post_id=p.id AND r.revision=v.revision
-                    WHERE p.id=? AND p.episode_id=?
-                      AND r.revision=(SELECT max(revision) FROM post_revisions WHERE post_id=p.id))
-                """, Boolean.class, postId, episodeId));
+                SELECT EXISTS(SELECT 1 FROM approved_posts p WHERE p.id=? AND p.episode_id=?
+                    AND (p.parent_id IS NULL OR (NOT ? AND EXISTS (
+                        SELECT 1 FROM approved_posts parent WHERE parent.id=p.parent_id))))
+                """, Boolean.class, postId, episodeId, rootOnly));
     }
 
-    void report(long postId, long reporter, String reason, String details) {
+    void report(long postId, int revision, long reporter, String reason, String details) {
         jdbc.update("""
-                INSERT INTO post_reports(post_id,reporter_id,reason,details) VALUES (?,?,?,?)
-                ON CONFLICT (post_id,reporter_id) DO NOTHING
-                """, postId, reporter, reason, details);
+                INSERT INTO post_reports(post_id,revision,reporter_id,reason,details) VALUES (?,?,?,?,?)
+                ON CONFLICT (post_id,revision,reporter_id) DO NOTHING
+                """, postId, revision, reporter, reason, details);
     }
 
-    boolean react(long postId, long userId, String reaction) {
+    void react(long postId, long userId, String reaction) {
         jdbc.update("""
-                INSERT INTO post_reactions(post_id,user_id,reaction)
-                SELECT ?,?,? WHERE EXISTS (
-                    SELECT 1 FROM post_reviews v JOIN post_revisions r USING(post_id,revision)
-                    WHERE v.post_id=? AND v.decision='EPISODE_ONLY'
-                    AND r.revision=(SELECT max(revision) FROM post_revisions WHERE post_id=?))
+                INSERT INTO post_reactions(post_id,user_id,reaction) VALUES (?,?,?)
                 ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=excluded.reaction
-                """, postId, userId, reaction, postId, postId);
-        return true;
+                """, postId, userId, reaction);
     }
 
     void removeReaction(long postId, long userId) {

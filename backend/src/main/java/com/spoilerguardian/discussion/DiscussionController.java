@@ -39,9 +39,9 @@ class DiscussionController {
 
     DiscussionController(DiscussionService discussions) { this.discussions = discussions; }
 
-    record Submission(@NotNull UUID requestId, @NotBlank @Size(max = 4000) String body) {}
+    record Submission(@NotNull UUID requestId, @Min(1) Long parentId, @NotBlank @Size(max = 4000) String body) {}
     record Edit(@NotNull @Min(1) Integer expectedRevision, @NotBlank @Size(max = 4000) String body) {}
-    record Report(@NotNull @Pattern(regexp = "SPOILER|HARASSMENT|SPAM|OTHER") String reason,
+    record Report(@Min(1) int revision, @NotNull @Pattern(regexp = "SPOILER|HARASSMENT|SPAM|OTHER") String reason,
                   @Size(max = 1000) String details) {}
     record Reaction(@NotNull @Pattern(regexp = "LIKE|LOVE|LAUGH|THOUGHTFUL") String reaction) {}
 
@@ -49,7 +49,7 @@ class DiscussionController {
     ResponseEntity<DiscussionService.Receipt> submit(@AuthenticationPrincipal Jwt jwt,
             @PathVariable @Min(1) long episodeId, @Valid @RequestBody Submission post) {
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(discussions.submit(
-                userId(jwt), episodeId, post.requestId(), post.body()));
+                userId(jwt), episodeId, post.requestId(), post.body(), post.parentId()));
     }
 
     @PutMapping("/{postId}")
@@ -64,7 +64,7 @@ class DiscussionController {
     ResponseEntity<Void> report(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long episodeId,
             @PathVariable @Min(1) long postId,
             @Valid @RequestBody Report report) {
-        discussions.report(userId(jwt), episodeId, postId, report.reason(), report.details());
+        discussions.report(userId(jwt), episodeId, postId, report.revision(), report.reason(), report.details());
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
     }
 
@@ -86,9 +86,11 @@ class DiscussionController {
     @GetMapping
     ResponseEntity<DiscussionService.Feed> feed(@AuthenticationPrincipal Jwt jwt,
             @PathVariable @Min(1) long episodeId, @RequestParam(required = false) @Min(1) Long before,
+            @RequestParam(required = false) @Min(1) Long parentId,
+            @RequestParam(defaultValue = "NEWEST") DiscussionService.Sort sort,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(discussions.feed(
-                userId(jwt), episodeId, before == null ? Long.MAX_VALUE : before, size));
+                userId(jwt), episodeId, parentId, before, size, sort));
     }
 
     private static long userId(Jwt jwt) { return Long.parseLong(jwt.getSubject()); }

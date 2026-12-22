@@ -20,23 +20,28 @@ class DiscussionService {
         this.spoilers = spoilers;
     }
 
-    record Post(long id, String author, String body, Instant createdAt) {}
+    record Post(long id, String author, String body, Instant createdAt, int revision, boolean mine,
+                long reactions, String myReaction) {}
     record Feed(List<Post> items, Long nextBefore) {}
     record Receipt(long id) {}
     record Revision(long postId, int revision) {}
-    record Pending(long postId, int revision, String body) {}
+    record Pending(long postId, int revision, String body, Long parentId) {}
     record PendingFeed(List<Pending> items, Long nextBefore) {}
-    record Report(long postId, long reporterId, String reason, String details, Instant createdAt) {}
+    record Report(long id, long postId, int revision, String body, String reason, String details, Instant createdAt) {}
     record ReportFeed(List<Report> items, Long nextBefore) {}
     static class RequestConflict extends RuntimeException {}
     static class MissingPost extends RuntimeException {}
     static class NotOwner extends RuntimeException {}
 
     @Transactional
-    public Receipt submit(long viewer, long episodeId, UUID requestId, String body) {
+    public Receipt submit(long viewer, long episodeId, UUID requestId, String body, Long parentId) {
         spoilers.requireWatched(viewer, episodeId);
-        return repository.insert(episodeId, viewer, requestId, body)
-                .or(() -> repository.original(episodeId, viewer, requestId, body))
+        if (parentId != null) {
+            lockCurrent(parentId, episodeId);
+            if (!repository.visibleInEpisode(parentId, episodeId, true)) throw new MissingPost();
+        }
+        return repository.insert(episodeId, viewer, requestId, body, parentId)
+                .or(() -> repository.original(episodeId, viewer, requestId, body, parentId))
                 .map(Receipt::new).orElseThrow(RequestConflict::new);
     }
 
@@ -87,38 +92,56 @@ class DiscussionService {
     public ReportFeed reports(long moderator, long episode, long before, int size) {
         requireModerator(moderator);
         spoilers.requireWatched(moderator, episode);
-        var rows = repository.reports(episode, before, size + 1);
+        var rows = repository.reports(episode, before, moderator, size + 1);
         if (rows.size() <= size) return new ReportFeed(rows, null);
-        return new ReportFeed(rows.subList(0, size), rows.get(size - 1).postId());
+        return new ReportFeed(rows.subList(0, size), rows.get(size - 1).id());
     }
 
     @Transactional
-    public void report(long viewer, long episodeId, long postId, String reason, String details) {
-        spoilers.requireWatched(viewer, episodeId);
-        if (!repository.visibleInEpisode(postId, episodeId)) throw new MissingPost();
-        if (!List.of("SPOILER", "HARASSMENT", "SPAM", "OTHER").contains(reason)) throw new RequestConflict();
-        repository.report(postId, viewer, reason, details);
+    public void resolve(long moderator, long report, long post, int revision, String decision) {
+        requireModerator(moderator);
+        long episode = repository.episodeOf(post).orElseThrow(MissingPost::new);
+        spoilers.requireWatched(moderator, episode);
+        var current = lockCurrent(post, episode);
+        if (current.authorId() == moderator) throw new AccessDeniedException("Independent review required");
+        if (current.revision() != revision || !repository.visibleInEpisode(post, episode, false)
+                || !repository.resolve(report, post, revision, moderator, decision)) throw new RequestConflict();
+    }
+
+    private int lockVisible(long viewer, long episode, long post) {
+        spoilers.requireWatched(viewer, episode);
+        var current = lockCurrent(post, episode);
+        if (!repository.visibleInEpisode(post, episode, false)) throw new MissingPost();
+        return current.revision();
+    }
+
+    @Transactional
+    public void report(long viewer, long episodeId, long postId, int revision, String reason, String details) {
+        if (lockVisible(viewer, episodeId, postId) != revision) throw new RequestConflict();
+        repository.report(postId, revision, viewer, reason, details);
     }
 
     @Transactional
     public void react(long viewer, long episodeId, long postId, String reaction) {
-        spoilers.requireWatched(viewer, episodeId);
-        if (!List.of("LIKE", "LOVE", "LAUGH", "THOUGHTFUL").contains(reaction)) throw new RequestConflict();
-        if (!repository.visibleInEpisode(postId, episodeId)) throw new MissingPost();
+        lockVisible(viewer, episodeId, postId);
         repository.react(postId, viewer, reaction);
     }
 
     @Transactional
     public void removeReaction(long viewer, long episodeId, long postId) {
-        spoilers.requireWatched(viewer, episodeId);
-        if (!repository.visibleInEpisode(postId, episodeId)) throw new MissingPost();
+        lockVisible(viewer, episodeId, postId);
         repository.removeReaction(postId, viewer);
     }
 
+    enum Sort { NEWEST, OLDEST }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Feed feed(long viewer, long episodeId, long before, int size) {
+    public Feed feed(long viewer, long episodeId, Long parent, Long before, int size, Sort sort) {
         spoilers.requireWatched(viewer, episodeId);
-        var rows = repository.visible(episodeId, before, size + 1);
+        if (parent != null && !repository.visibleInEpisode(parent, episodeId, true)) throw new MissingPost();
+        boolean oldest = sort == Sort.OLDEST;
+        long cursor = before == null ? (oldest ? 0L : Long.MAX_VALUE) : before;
+        var rows = repository.visible(viewer, episodeId, parent, cursor, size + 1, oldest);
         if (rows.size() <= size) return new Feed(rows, null);
         return new Feed(rows.subList(0, size), rows.get(size - 1).id());
     }

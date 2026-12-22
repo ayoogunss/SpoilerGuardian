@@ -47,6 +47,16 @@ class ModerationController {
                 userId(jwt), episodeId, before == null ? Long.MAX_VALUE : before, size));
     }
 
+    record Resolution(@Min(1) long postId, @Min(1) int revision,
+                      @NotNull @Pattern(regexp = "HIDE|DISMISS") String decision) {}
+
+    @PostMapping("/reports/{reportId}/resolve")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resolve(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long reportId,
+                 @Valid @RequestBody Resolution resolution) {
+        service.resolve(userId(jwt), reportId, resolution.postId(), resolution.revision(), resolution.decision());
+    }
+
     @GetMapping("/reports")
     ResponseEntity<DiscussionService.ReportFeed> reports(@AuthenticationPrincipal Jwt jwt,
             @RequestParam @Min(1) long episodeId,

@@ -171,6 +171,9 @@ class DiscussionHttpTests {
         review(a, 1, "EPISODE_ONLY");
         long b = submit(author, UUID.randomUUID(), "middle");
         review(b, 1, "EPISODE_ONLY");
+        String oldest = feed(other, "?sort=OLDEST&size=1");
+        assertThat(json.readTree(oldest).get("nextBefore").asLong()).isEqualTo(a);
+        assertThat(feed(other, "?sort=OLDEST&size=1&before=" + a)).contains("middle").doesNotContain("old");
         String page = feed(author, "?size=1");
         assertThat(json.readTree(page).get("nextBefore").asLong()).isEqualTo(b);
         assertThat(feed(author, "?size=1&before=" + b)).contains("old").doesNotContain("middle");
@@ -189,7 +192,7 @@ class DiscussionHttpTests {
                 .andExpect(status().isNoContent());
         for (int i = 0; i < 2; i++) mvc.perform(post(path(first) + "/" + id + "/report")
                         .header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reason\":\"SPOILER\",\"details\":\"maybe\"}"))
+                        .content("{\"revision\":1,\"reason\":\"SPOILER\",\"details\":\"maybe\"}"))
                 .andExpect(status().isAccepted());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM post_reports WHERE post_id=?", Long.class, id)).isOne();
         String reports = mvc.perform(get("/api/moderation/reports?episodeId=" + first).header("Authorization", moderator))
@@ -244,5 +247,57 @@ class DiscussionHttpTests {
         mvc.perform(post(path(first))).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/moderation/reports?episodeId=" + first)).andExpect(status().isUnauthorized());
         mvc.perform(get(path(first) + "?size=0").header("Authorization", author)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void repliesRequireVisibleRootAndIndependentApproval() throws Exception {
+        long root = submit(author, UUID.randomUUID(), "root marker");
+        UUID key = UUID.randomUUID();
+        String payload = json.writeValueAsString(Map.of("parentId", root, "requestId", key, "body", "reply marker"));
+        var request = post(path(first)).header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
+                .content(payload);
+        mvc.perform(request).andExpect(status().isNotFound());
+        review(root, 1, "EPISODE_ONLY");
+        String receipt = mvc.perform(request).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        long reply = json.readTree(receipt).get("id").asLong();
+        mvc.perform(request).andExpect(content().string(receipt));
+        String query = "?parentId=" + root;
+        assertThat(feed(author, query)).doesNotContain("reply marker");
+        review(reply, 1, "EPISODE_ONLY");
+        assertThat(feed(author, query)).contains("reply marker");
+        assertThat(feed(author, "")).doesNotContain("reply marker");
+        mvc.perform(get(path(first) + "?parentId=" + reply).header("Authorization", author))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(path(first) + "/" + reply + "/report").header("Authorization", author)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":1,\"reason\":\"SPAM\"}"))
+                .andExpect(status().isAccepted());
+        mvc.perform(put(path(first) + "/" + root).header("Authorization", author)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"expectedRevision\":1,\"body\":\"changed\"}"))
+                .andExpect(status().isOk());
+        String queue = mvc.perform(get("/api/moderation/reports?episodeId=" + first)
+                        .header("Authorization", moderator)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(queue).doesNotContain("reply marker");
+        mvc.perform(get(path(first) + query).header("Authorization", other))
+                .andExpect(status().isNotFound()).andExpect(content().string(""));
+    }
+
+    @Test
+    void reportsBindToRevisionAndOnlyIndependentModeratorsCanHide() throws Exception {
+        long postId = submit(author, UUID.randomUUID(), "reported marker");
+        review(postId, 1, "EPISODE_ONLY");
+        String path = path(first) + "/" + postId + "/report";
+        mvc.perform(post(path).header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"revision\":2,\"reason\":\"SPAM\"}")).andExpect(status().isConflict());
+        mvc.perform(post(path).header("Authorization", other).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"revision\":1,\"reason\":\"SPAM\"}")).andExpect(status().isAccepted());
+        long report = jdbc.queryForObject("SELECT id FROM post_reports WHERE post_id=?", Long.class, postId);
+        String resolve = "/api/moderation/reports/" + report + "/resolve";
+        String body = json.writeValueAsString(Map.of("postId", postId, "revision", 1, "decision", "HIDE"));
+        mvc.perform(post(resolve).header("Authorization", author).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isForbidden());
+        mvc.perform(post(resolve).header("Authorization", moderator).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isNoContent());
+        assertThat(feed(other, "")).doesNotContain("reported marker");
     }
 }

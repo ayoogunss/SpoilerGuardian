@@ -61,7 +61,8 @@ class SecurityConfig {
                                 .authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/discussions/{episodeId}/posts/{postId}/reaction")
                                 .authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/moderation/posts/{postId}/review").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/moderation/posts/{postId}/review",
+                                "/api/moderation/reports/{reportId}/resolve").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/moderation/reports", "/api/moderation/pending").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> {}))
