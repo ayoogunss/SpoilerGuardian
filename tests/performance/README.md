@@ -1,0 +1,37 @@
+# Episode discussion workload
+
+Run from the repository root on Linux or WSL as a regular user. Build the JAR with the README's Maven verification command first. Use Java 21, Bash, OpenSSL, Python 3, PostgreSQL 16 server and client tools (including pg_config and pg_stat_statements). The harness creates its own private temporary cluster on loopback port 55439. It creates four disposable users, starts the packaged application, then stops both processes and cleans up the cluster. Run one mode at a time.
+
+```bash
+bash tests/performance/local.sh race
+bash tests/performance/local.sh baseline
+```
+
+The HTTP checks use port 18085. The browser check uses port 8080 so the usual Vite proxy can reach it. Stop any other API on 8080 first. Run `npm --prefix frontend run dev` in another terminal. Use the Playwright setup in the root README, including CHROMIUM_PATH if necessary.
+
+```bash
+NODE_PATH="$tools_dir/node_modules" bash tests/performance/local.sh browser
+```
+
+## What each run checks
+
+- **race** releases HTTP clients together using a thread barrier. Eight duplicate submissions must return one ID. Eight likes must leave one reaction. Four edits using the same expected revision must yield one 200 and three 409s. A review racing a new edit may succeed before the edit or return 409 afterwards. Neither ordering may publish the latest unreviewed text.
+- **browser** uses separate Chromium contexts for an author, a reader, a moderator and a viewer missing episode 5. It exercises submission, approval, sorting, reactions, replies, report dismissal, editing, keyboard dismissal and narrow layouts.
+- **baseline** loads 10,000 synthetic root posts in episode 6 of one 12-episode season. One author, one revision each, 6,000 approved, 2,000 pending and 2,000 blocked. No reactions or reports. It checks title reveal isolation and public catalog search, then warms the feed with 10 reads. It measures 100 sequential authenticated GETs to `/api/discussions/6/posts?size=20&before=5000` and checks the exact IDs, cursor and absence of protected markers. A viewer missing episode 5 then repeats the request ten times. Each must return an empty 403.
+
+Timing uses Python perf_counter_ns around each local urllib request through body decoding. Each request opens a connection. Percentiles use nearest rank. pg_stat_statements counts application SELECT statements separately for allowed and denied requests. The harness replays the captured feed SQL with the same bound values under guardian_app using EXPLAIN (ANALYZE, BUFFERS). The replay is separate from the HTTP timing and can have a different plan from a pooled connection.
+
+This single-reader check provides a starting point for Day 6. Realistic distributions of users, reports, replies, reactions and edits, sustained concurrency, cache comparisons and matched repeated trials remain separate work.
+
+## Recorded on 2026-12-22
+
+Ubuntu 24.04 WSL2 on an Intel Core i9-14900HX, 32 logical CPUs visible, 16,177,252 KiB RAM visible. Java 21.0.13.1, Spring Boot 4.2.1, PostgreSQL 16.16 installed in WSL, localhost, default JVM settings. Application and client shared the machine. No Redis. No deliberate cache flush after warmup.
+
+| Run | p50 ms | p95 ms | p99 ms | Allowed reads | Empty 403s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Exploratory](exploratory.txt) | 5.206 | 6.689 | 7.306 | 100/100 | 10/10 |
+| [Backend 7fdd0a7](day5.txt) | 4.504 | 6.542 | 7.956 | 100/100 | 10/10 |
+
+The first run preceded the parent visibility fix in the report queue and the extra reveal and search checks. The measured feed query was identical. These are two observations of the same workload. The difference does not establish an improvement.
+
+In both runs, allowed root pages used three SELECTs each (session, viewing history, feed). Denied pages used two and never ran the feed query. The final replay took 0.690 ms of SQL execution time. To fetch 21 rows including the pagination lookahead, the merge join examined 4,027 review entries (3,021 returned plus 1,006 filtered). Test whether bounding both sides of the join by cursor reduces work at deeper pages. Recheck the cost of counts when the reaction table is populated before making index changes.

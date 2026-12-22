@@ -4,7 +4,9 @@ A community project for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 5 is in progress. The first episode discussion endpoints are available on the backend. Authentication, TVmaze imports, discovery, episode browsing and the private watchlist API are implemented. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. The private progress API tracks individual episodes. The backend protects episode titles with sequential authorization. React supports watchlists, viewing history, episode checkboxes and confirmed one-time title reveals. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 5 adds moderated episode threads, replies, reactions and reporting. React and TypeScript connect to a Java 21 Spring Boot API backed by PostgreSQL. Sign in to track individual episodes and unlock discussions. Moderators review each version before publication. Use **Refresh** to see new activity. Live delivery is planned for Day 6.
+
+See the [project plan](docs/PROJECT_PLAN.md) and [reproducible discussion baseline](tests/performance/README.md).
 
 ## Run the backend
 
@@ -83,7 +85,7 @@ npm run build
 npm run dev
 ```
 
-Open [the local preview](http://127.0.0.1:5173). Vite forwards catalog, watchlist, progress, spoiler, status and authentication requests to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
+Open [the local preview](http://127.0.0.1:5173). Vite forwards catalog, watchlist, progress, spoiler, discussion, moderation, status and authentication requests to Java on port 8080. **API online** confirms the expected application name and an UP health response at the time of the check. **How it works** explains the planned spoiler policy using a hypothetical viewing history. The example creates no records. Signing up creates a real local account.
 
 To check recovery, block the health request in browser developer tools, reload, unblock it and select **Retry**. Confirm the status returns to online. Use Escape to close the example dialog. The production build writes static files to `frontend/dist`. A deployed server will need to route the API and health paths to Spring Boot.
 
@@ -206,9 +208,11 @@ Example POST body
 {"requestId":"1f976e04-01d4-4994-847b-7569c51a9e62","body":"What did you think of the opening music?"}
 ```
 
-Generate a new UUID for each intended post. Retry with the same UUID, episode and text to get the same ID. Reusing a key for different input returns 409. The body must contain non-whitespace text and fit within 4,000 Java string units. The server takes the author from the authenticated session. Requests with extra fields are rejected.
+To reply, include a numeric `parentId` identifying a visible top-level post in the same episode. [V11](backend/src/main/resources/db/migration/V11__replies_and_report_decisions.sql) enforces the relationship. Replies share the same revision and review rules. A hidden parent hides its replies. Reapproving the parent restores independently approved replies.
 
-GET accepts size 1–100. Pass the last page’s nextBefore as the exclusive before parameter. A null nextBefore means there are no more results. Each visible item contains id, author, body and createdAt. Missing login, locked episode and unknown episode return 401, 403 and 404 respectively.
+Generate a new UUID for each intended post. Retry with the same UUID, episode, parent and text to get the same ID. Reusing a key for different input returns 409. The body must contain non-whitespace text and fit within 4,000 Java string units. The server takes the author from the authenticated session. Requests with extra fields are rejected.
+
+GET accepts size 1–100. Omit parentId for top-level posts or supply it for replies. Choose sort=NEWEST (default) or sort=OLDEST. Pass the last page’s nextBefore as the exclusive before parameter, keeping the same sort and parent. The cursor selects smaller IDs for NEWEST and larger IDs for OLDEST. A null nextBefore means there are no more results. Each visible item contains id, author, body, createdAt, revision, mine, reactions and myReaction. Missing login, locked episode and unknown episode return 401, 403 and 404 respectively.
 
 ### Edits and moderation
 
@@ -220,11 +224,28 @@ Moderators and admins must meet the same viewing requirements as readers. Use th
 | --- | --- |
 | GET /api/moderation/pending?episodeId=42 | Latest undecided revisions for this episode, excluding the reviewer's own posts. Returns postId, revision and body per item. |
 | POST /api/moderation/posts/{postId}/review | Send `{"revision":1,"decision":"EPISODE_ONLY"}` for text safe through that episode. Choose BLOCKED for later events or uncertainty. |
-| GET /api/moderation/reports?episodeId=42 | Show the latest report per reported post, ordered by descending post ID. |
+| GET /api/moderation/reports?episodeId=42 | Return unresolved reports for current visible revisions, newest report ID first. Excludes the moderator’s own reports and posts. |
+| POST /api/moderation/reports/{reportId}/resolve | Send `{"postId":17,"revision":1,"decision":"HIDE"}` to remove that revision from feeds or DISMISS to close the report. Returns 204, or 409 for a stale decision. |
 
 Approval applies only to the exact revision reviewed. Repeating the same current decision by the same reviewer succeeds. Conflicting or stale decisions return 409. Self-review, insufficient progress and missing moderator privileges return 403. A reviewer can misclassify a spoiler. Automated flagging is planned for Day 7.
 
-For visible posts, append `/{postId}/reaction` to the thread's posts URL and PUT `{"reaction":"LIKE"}` or DELETE to clear. Choices are LIKE, LOVE, LAUGH and THOUGHTFUL. POST to `/{postId}/report` with `{"reason":"SPOILER","details":"References a later episode"}`. Other reasons are HARASSMENT, SPAM and OTHER. Details are optional up to 1,000 characters. Each viewer has one reaction and one report per post. Reports currently record feedback without changing visibility.
+For visible posts, append `/{postId}/reaction` to the thread's posts URL and PUT `{"reaction":"LIKE"}` or DELETE to clear. Choices are LIKE, LOVE, LAUGH and THOUGHTFUL. POST to `/{postId}/report` with `{"revision":1,"reason":"SPOILER","details":"References a later episode"}`. Other reasons are HARASSMENT, SPAM and OTHER. Details are optional up to 1,000 characters. Each viewer has one reaction per post and one report per revision. Reports alone do not change visibility. Legacy reports without a revision are retained outside the actionable queue.
+
+### Try a discussion
+
+1. Sign in and watch the first regular episode in a show. Select **Discuss**, write a post and submit it for review.
+2. In a separate browser profile, sign in as a moderator who has watched that episode. Select **Discuss → Moderate → Review pending** and approve the post if it is safe. For a first local moderator, register a dedicated account, then use the local administrator connection below with its exact username. Sign in again to update the controls.
+3. Refresh the first thread. Try **Replies**, like a message, or edit your post. The edited version must be reviewed again.
+
+```bash
+docker compose exec db psql -U postgres -d spoilerguardian
+```
+
+```sql
+UPDATE users SET role='MODERATOR' WHERE username='ReplaceWithLocalModerator' AND role='USER';
+```
+
+The [browser check](tests/performance/README.md) uses disposable accounts instead of promoting a development account.
 
 Run `./mvnw -Dtest=DiscussionHttpTests test` with the backend database setup. The tests create a temporary moderator with the migration login and remove it after each rollback. API requests use the restricted application login.
 
@@ -236,7 +257,10 @@ erDiagram
     POSTS ||--|{ POST_REVISIONS : records
     POST_REVISIONS ||--o| POST_REVIEWS : receives
     USERS ||--o{ POST_REVIEWS : reviews
-    POSTS ||--o{ POST_REPORTS : receives
+    POSTS o|--o{ POSTS : replies
+    POST_REVISIONS ||--o{ POST_REPORTS : receives
+    POST_REPORTS ||--o| REPORT_DECISIONS : resolves
+    USERS ||--o{ REPORT_DECISIONS : moderates
     USERS ||--o{ POST_REPORTS : submits
     POSTS ||--o{ POST_REACTIONS : receives
     USERS ||--o{ POST_REACTIONS : reacts
@@ -336,11 +360,11 @@ docker info --format '{{.ServerVersion}}'
 
 Maven should report Java 21. The final command requires a running Docker engine.
 
-## Planned architecture
+## Architecture
 
-A Java 21 and Spring Boot API will serve a React and TypeScript client. PostgreSQL will store viewing history and discussions. Flyway will manage schema changes. Redis and WebSockets will follow once access controls are tested.
+A Java 21 Spring Boot API serves a React and TypeScript client. PostgreSQL stores viewing history and discussions. Flyway manages schema changes. Redis and WebSockets will follow once access controls are tested.
 
-The key design challenge is watching out of order. Watching episode 5 alone leaves both 4 and 5 protected until the earlier regular episodes are watched. The same access rules will apply to feeds, search, notifications and live updates.
+The key design challenge is watching out of order. Watching episode 5 alone leaves both 4 and 5 protected until the earlier regular episodes are watched. Feeds check viewing history on each request. Future notifications and live updates must use the same checks.
 
 ## Contributing
 
