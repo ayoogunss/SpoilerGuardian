@@ -67,11 +67,13 @@ export async function login(email: string, password: string, onExpired: () => vo
     return pending
   }
 
-  async function api(path: string, method = 'GET', signal?: AbortSignal) {
-    if (!/^\/api\/(watchlist|progress|spoilers)([/?]|$)/.test(path)) throw new Error('Invalid private route')
+  async function api(path: string, method = 'GET', signal?: AbortSignal, body?: object) {
+    if (!/^\/api\/(watchlist|progress|spoilers|discussions|moderation)([/?]|$)/.test(path)) throw new Error('Invalid private route')
     const timeout = AbortSignal.timeout(12000)
     const send = (token: string) => fetch(path, {
-      method, headers: new Headers({ Authorization: 'Bearer ' + token }),
+      method, body: body && JSON.stringify(body),
+      headers: new Headers({ Authorization: 'Bearer ' + token,
+        ...(body && { 'Content-Type': 'application/json' }) }),
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       credentials: 'omit', redirect: 'error', cache: 'no-store',
     })

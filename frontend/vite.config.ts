@@ -14,6 +14,7 @@ export default defineConfig({
       '^/api/watchlist(?:/|[?]|$)': 'http://127.0.0.1:8080',
       '^/api/progress(?:/|[?]|$)': 'http://127.0.0.1:8080',
       '^/api/spoilers/episodes/': 'http://127.0.0.1:8080',
+      '^/api/(discussions|moderation)/': 'http://127.0.0.1:8080',
       '^/api/about$': 'http://127.0.0.1:8080',
       '^/actuator/health$': 'http://127.0.0.1:8080',
     },
