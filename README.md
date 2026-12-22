@@ -1,10 +1,10 @@
 # SpoilerGuardian
 
-A planned community for TV and anime fans to discover shows, track episodes and discuss what they have seen. The server will use each viewer's history to decide which discussions they can read.
+A community project for TV and anime fans to discover shows, track episodes and discuss what they have seen. The server checks viewing history before returning discussion content.
 
 ## Development status
 
-Day 4 implementation is complete. Authentication, TVmaze imports, discovery, episode browsing and the private watchlist API are implemented. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. The private progress API tracks individual episodes. The backend protects episode titles with sequential authorization. React supports watchlists, viewing history, episode checkboxes and confirmed one-time title reveals. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
+Day 5 is in progress. The first episode discussion endpoints are available on the backend. Authentication, TVmaze imports, discovery, episode browsing and the private watchlist API are implemented. The landing page pairs original live-action and anime artwork in a retro orange and pink palette. React connects to Spring Boot for account registration and login. Spring Data JPA connects to PostgreSQL in Docker and Flyway creates the users table. The Java user repository saves accounts and looks them up by ID, username or email. The API supports registration, login, refresh and logout. The private progress API tracks individual episodes. The backend protects episode titles with sequential authorization. React supports watchlists, viewing history, episode checkboxes and confirmed one-time title reveals. See the [project plan](docs/PROJECT_PLAN.md) for setup steps and acceptance checks.
 
 ## Run the backend
 
@@ -189,7 +189,58 @@ Specials never block regular episodes. To read a special normally, watch it and 
 
 Use the local episode ID and bearer token. All three routes require a valid session (401 otherwise). Unknown target or anchor IDs return 404. A denied title request returns 403 with an empty body. Each title request rechecks the policy independently of the page flags. Success uses Cache-Control no-store. Unknown target types and unnumbered regular targets stay locked even on reveal. Start with `--spoilers.allow-reveal=false` to disable one-time reveals. Query parameters cannot request a reveal on GET.
 
-The public episode list omits all titles and summaries. This checkpoint covers episode titles only. Discussion content, classification status, feeds and live events need their own checks as those features are built. Run `./mvnw -Dtest=SequentialPolicyTests,SpoilerHttpTests test` in backend with the database setup above.
+The public episode list omits all titles and summaries. Title reveals have no effect on discussion access. Run `./mvnw -Dtest=SequentialPolicyTests,SpoilerHttpTests test` in backend with the database setup above.
+
+## Episode discussions
+
+[V6](backend/src/main/resources/db/migration/V6__episode_discussions.sql) creates one thread per local episode when its first post is submitted. Use the backend on port 8080 with a bearer token. Discussion operations require the viewer to have watched the target and all preceding regular episodes. A one-time title reveal does not count.
+
+| Route | Behavior |
+| --- | --- |
+| POST /api/discussions/{episodeId}/posts | Accept a pending post. Return 202 with only the post ID. |
+| GET /api/discussions/{episodeId}/posts?size=20 | Return a newest-first page of approved posts and nextBefore. |
+
+Example POST body
+
+```json
+{"requestId":"1f976e04-01d4-4994-847b-7569c51a9e62","body":"What did you think of the opening music?"}
+```
+
+Generate a new UUID for each intended post. Retry with the same UUID, episode and text to get the same ID. Reusing a key for different input returns 409. The body must contain non-whitespace text and fit within 4,000 Java string units. The server takes the author from the authenticated session. Requests with extra fields are rejected.
+
+GET accepts size 1–100. Pass the last page’s nextBefore as the exclusive before parameter. A null nextBefore means there are no more results. Each visible item contains id, author, body and createdAt. Missing login, locked episode and unknown episode return 401, 403 and 404 respectively.
+
+### Edits and moderation
+
+Every post starts at revision 1. An owner can send `PUT /api/discussions/{episodeId}/posts/{postId}` with `{"expectedRevision":1,"body":"Updated text"}`. Save the returned revision for the next edit. A stale edit returns 409. Every edit hides the post from the feed until the new text is approved.
+
+Moderators and admins must meet the same viewing requirements as readers. Use the following routes with a bearer token. Both lists support size and before as above. Open the queues deliberately because unreviewed text and reports may mention future events.
+
+| Route | Behavior |
+| --- | --- |
+| GET /api/moderation/pending?episodeId=42 | Latest undecided revisions for this episode, excluding the reviewer's own posts. Returns postId, revision and body per item. |
+| POST /api/moderation/posts/{postId}/review | Send `{"revision":1,"decision":"EPISODE_ONLY"}` for text safe through that episode. Choose BLOCKED for later events or uncertainty. |
+| GET /api/moderation/reports?episodeId=42 | Show the latest report per reported post, ordered by descending post ID. |
+
+Approval applies only to the exact revision reviewed. Repeating the same current decision by the same reviewer succeeds. Conflicting or stale decisions return 409. Self-review, insufficient progress and missing moderator privileges return 403. A reviewer can misclassify a spoiler. Automated flagging is planned for Day 7.
+
+For visible posts, append `/{postId}/reaction` to the thread's posts URL and PUT `{"reaction":"LIKE"}` or DELETE to clear. Choices are LIKE, LOVE, LAUGH and THOUGHTFUL. POST to `/{postId}/report` with `{"reason":"SPOILER","details":"References a later episode"}`. Other reasons are HARASSMENT, SPAM and OTHER. Details are optional up to 1,000 characters. Each viewer has one reaction and one report per post. Reports currently record feedback without changing visibility.
+
+Run `./mvnw -Dtest=DiscussionHttpTests test` with the backend database setup. The tests create a temporary moderator with the migration login and remove it after each rollback. API requests use the restricted application login.
+
+```mermaid
+erDiagram
+    EPISODES ||--o| DISCUSSIONS : hosts
+    DISCUSSIONS ||--o{ POSTS : contains
+    USERS ||--o{ POSTS : authors
+    POSTS ||--|{ POST_REVISIONS : records
+    POST_REVISIONS ||--o| POST_REVIEWS : receives
+    USERS ||--o{ POST_REVIEWS : reviews
+    POSTS ||--o{ POST_REPORTS : receives
+    USERS ||--o{ POST_REPORTS : submits
+    POSTS ||--o{ POST_REACTIONS : receives
+    USERS ||--o{ POST_REACTIONS : reacts
+```
 
 ## TV catalog
 

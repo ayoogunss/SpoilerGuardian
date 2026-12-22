@@ -52,6 +52,17 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/spoilers/episodes/{id}",
                                 "/api/spoilers/episodes/{id}/access").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/spoilers/episodes/{id}/reveal").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/discussions/{episodeId}/posts").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/discussions/{episodeId}/posts").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/discussions/{episodeId}/posts/{postId}").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/discussions/{episodeId}/posts/{postId}/report")
+                                .authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/discussions/{episodeId}/posts/{postId}/reaction")
+                                .authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/discussions/{episodeId}/posts/{postId}/reaction")
+                                .authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/moderation/posts/{postId}/review").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/moderation/reports", "/api/moderation/pending").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> {}))
                 .build();
