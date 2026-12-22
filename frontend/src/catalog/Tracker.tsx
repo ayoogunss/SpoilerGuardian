@@ -1,3 +1,4 @@
+import { Discussion } from '../discussion/Discussion'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '../auth/session'
 import { Meter } from './Library'
@@ -18,7 +19,7 @@ type Controls = {
 const Tracking = createContext<Controls | null>(null)
 
 export function Tracker({ session, showId, children }: Omit<Props, 'session'> & { session: Session | null }) {
-  if (!session) return <><p className="tracking-hint">Log in to save this show, track episodes and unlock titles.</p>{children}</>
+  if (!session) return <><p className="tracking-hint">Log in to save this show, track episodes and unlock titles and discussions.</p>{children}</>
   return <PrivateTracker session={session} showId={showId}>{children}</PrivateTracker>
 }
 
@@ -51,7 +52,7 @@ function PrivateTracker({ session, showId, children }: Props) {
       </> : <p>Updating progress…</p>}
     </div>
     {failed && <p role="alert">Couldn’t confirm that change. Check your progress and try again.</p>}
-    <p className="tracking-hint">Watch regular episodes in order to unlock titles. Specials are optional.</p>
+    <p className="tracking-hint">Watch regular episodes in order to unlock titles and discussions. Specials are optional.</p>
     {children}
   </Tracking.Provider>
 }
@@ -88,6 +89,8 @@ function EpisodeRow({ episode, access, controls }: { episode: Episode; access?: 
     </label>
     {access ? <TitleControl key={controls.revision} session={controls.session} label={label} access={access} />
       : <span role="status">Checking…</span>}
+    {access?.unlocked && <Discussion session={controls.session} episode={episode.id} label={label}
+      show={controls.progress!.summary.title} />}
   </div>
 }
 

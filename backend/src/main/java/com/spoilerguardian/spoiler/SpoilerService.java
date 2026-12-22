@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class SpoilerService {
+public class SpoilerService {
     private final SpoilerRepository repository;
     private final SequentialPolicy policy;
 
@@ -18,7 +18,7 @@ class SpoilerService {
     }
 
     record EpisodeTitle(long id, String title) {}
-    static class MissingEpisode extends RuntimeException {}
+    public static class MissingEpisode extends RuntimeException {}
 
     record Access(long id, boolean unlocked, boolean special) {}
 
@@ -36,12 +36,21 @@ class SpoilerService {
     // Check progress and fetch the protected field from the same database snapshot.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public EpisodeTitle read(long viewer, long episodeId, SequentialPolicy.Action action) {
+        requireAccess(viewer, episodeId, action);
+        return new EpisodeTitle(episodeId, repository.title(episodeId));
+    }
+
+    // A one-time title reveal never grants access to a discussion.
+    public void requireWatched(long viewer, long episodeId) {
+        requireAccess(viewer, episodeId, SequentialPolicy.Action.READ);
+    }
+
+    private void requireAccess(long viewer, long episodeId, SequentialPolicy.Action action) {
         var catalog = repository.throughSeason(viewer, episodeId);
         var target = catalog.stream().filter(e -> e.id() == episodeId).findFirst()
                 .orElseThrow(MissingEpisode::new);
         if (!policy.allows(target, catalog, action)) {
             throw new AccessDeniedException("Episode locked");
         }
-        return new EpisodeTitle(episodeId, repository.title(episodeId));
     }
 }

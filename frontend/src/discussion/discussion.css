@@ -1,0 +1,20 @@
+.discuss { border: 1px solid #ae614d; background: #39212a; border-radius: 22px; padding: 9px 15px; font-weight: 700; font-size: 14px; color: #ffc698 }
+.discuss:hover { background: #542b37 }
+.thread { width: min(94vw, 680px); max-height: 90dvh; padding: clamp(16px, 4vw, 32px); overflow-wrap: anywhere; background: linear-gradient(150deg, #382030, #1c121f 56%); border-top: 4px solid var(--orange); overscroll-behavior: contain }
+.thread fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+.thread h2 { font: italic 900 clamp(32px, 7vw, 50px)/1 var(--display); text-transform: uppercase; margin: 5px 0 14px }
+.thread-show { color: #ffae7a; letter-spacing: .06em; font-size: 14px; text-transform: uppercase }
+.thread-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap }
+.thread button:not(.save-show), .thread select { padding: 10px 4px; font-size: 14px; font-weight: 650; color: #ffbc96 }
+.thread select { background: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding-inline: 9px }
+.thread button:hover { text-decoration: underline }
+.thread button[aria-pressed=true], .thread [role=alert] { color: #ff92b7 }
+.thread button:disabled { cursor: default; opacity: .6 }
+.thread form, .thread aside { display: grid; gap: 10px; background: #372131; border-radius: 14px; padding: 14px; margin: 14px 0 }
+.thread textarea { width: 100%; min-height: 84px; resize: vertical; background: #1f1420; color: inherit; border: 1px solid #95657a; font: inherit; padding: 12px; border-radius: 9px }
+.thread textarea::placeholder, .thread small { color: var(--muted) }
+.thread article { border-top: 1px solid var(--border); padding: 18px 0 10px }
+.thread article strong { color: #ffadbf }
+.thread article p { white-space: pre-wrap; margin: 12px 0; font-size: 16px }
+.thread-note { color: #ffc483; margin: 12px 0 }
+.thread article .thread-row:last-child { justify-content: start }

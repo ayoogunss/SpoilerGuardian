@@ -4,7 +4,42 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 4 on `spoiler-guards`, branched from merged main `9fafa16`. Check the [Day 4 pull request](https://github.com/ayoogunss/SpoilerGuardian/pulls?q=is%3Apr+head%3Aspoiler-guards) for review and merge status.
+Day 4 merged through [PR #3](https://github.com/ayoogunss/SpoilerGuardian/pull/3) at `427ea38`. Day 5 verified through 5E locally on `community-discussions`. Only 5A–5B published. Next ask for approval to push the remaining commits and open the PR. Get separate approval to merge. Start Day 6 from merged main after confirmation. Preserve baseline evidence during Days 5 and 6. The student wants a dedicated SWE benchmarking and resume checkpoint immediately after Day 6, before classifier work.
+
+## Day 5 — community discussions
+
+- [x] 5A. Episode thread schema, authenticated submissions, duplicate handling, review-gated cursor feed and response-body tests.
+- [x] 5B. Owner edits with version conflict checks, moderator review and explicit episode requirements. Reject stale decisions and prevent authors from approving their own posts.
+- [x] 5C. Replies, reactions and content reports. Test concurrent writes and role boundaries.
+- [x] 5D. React discussion interface, sorting and verification with separate viewers and moderators.
+- [x] 5E. Preserve a repeatable dataset and read workload, record query plans and query counts, and review the PR before publishing.
+
+### Day 5 checkpoints 5C–5E
+
+On 2026-12-22 Maven verify passed 91 tests including 10 discussion tests on Java 21 and PostgreSQL 16.16. All five session tests and the TypeScript/Vite production build passed. The additional HTTP concurrency and four-account Chromium checks run separately. See [commands, raw measurements and plans](../tests/performance/README.md).
+
+- **5C** V11 represents comments as one level of replies. A composite foreign key requires a root in the same episode. Replies are approved independently and require a visible parent. A report applies to the version seen by the reporter. Another moderator can hide it or dismiss the report. Pre-V11 reports lack a revision and stay outside the actionable queue. During review we fixed a report queue path that could show a reply after its parent disappeared. The regression check verifies the response body.
+- **5D** Discuss opens on unlocked episode rows. React supports sorting, cursor pagination, posting, editing approved messages, likes, replies and reporting. Moderators opt into queues after a warning. Refresh manually until Day 6. Chromium checked approval, reporting, replies, edit protection, keyboard dismissal, a locked account and a 320px viewport.
+- **5E** Backend revision 7fdd0a7 is the reference for later tests. The final 100 sequential reads over 10,000 posts recorded 6.542 ms p95. Each allowed request used three SELECTs. Ten denied requests each used two SELECTs and returned empty 403s. Review the merge join on deep pages during the post-Day 6 measurements. No load or speedup claims yet.
+- [ ] Publish remaining commits and open the Day 5 PR after approval. Review, merge with separate approval and sync main.
+
+### Day 5 checkpoint 5B
+
+On 2026-12-22, `./mvnw -B -ntp verify` passed 89 backend tests, including eight DiscussionHttpTests, with zero failures, errors or skips on Java 21 and PostgreSQL 16.16. Packaging succeeded. The previous stale review failure now returns 409. These tests exercise sequential requests. Concurrent transactions still need verification in 5C.
+
+V7 and V9 enforce independent review of the current revision. Edits and reviews lock the same post before reading the revision. The restricted application role uses a database function for locking. A new revision hides the post until it receives its own approval. Moderators and admins need sequential viewing access for the episode, and the queue excludes their own submissions. Later or uncertain spoilers stay blocked. The student chose human moderation with automated flags planned for Day 7. Until then every revision needs manual review.
+
+V8 and V10 support initial reaction and report endpoints. In 5C add replies, test simultaneous writes, and address how moderators can act on reports for previously approved posts. The queue currently shows one report per post. In 5D warn reviewers before displaying unclassified text.
+
+### Day 5 checkpoint 5A
+
+On 2026-12-20 Maven verify passed 87 backend tests with no failures, errors or skips on PostgreSQL 16.16. Six new DiscussionHttpTests exercised protected reads and submissions, input validation, retry conflicts, pagination, edits and visibility. Review and edit rows are test fixtures until 5B. Next is 5B after student confirmation.
+
+V6 uses episode_id as the single thread key, unique author/request pairs for retries and immutable revisions. The newest revision must have its own EPISODE_ONLY review. New submissions never supply their own classification. Only fixture SQL supplies review outcomes at this checkpoint. A separate discussion policy must check every referenced episode before supporting later-episode posts. The existing sequential policy gates the whole thread. Title reveals never override it.
+
+Baseline candidate for the post-Day 6 study is GET /api/discussions/{episodeId}/posts?size=20 for an authorized viewer. Record data distribution, revision depth and the fraction of pending, blocked and approved records. Include deep cursor pages. Never disable access control for speed comparisons.
+
+## Day 4 (complete)
 
 - [x] 4A. Migrate and verify saved shows and watched episode markers in PostgreSQL.
 - [x] 4B. Implement private watchlist APIs with authenticated owner, repeat requests and cross-user tests.
@@ -13,8 +48,6 @@ Day 4 on `spoiler-guards`, branched from merged main `9fafa16`. Check the [Day 4
 - [x] 4E. Integrate React watchlists and progress. Verify with two accounts before PR review.
 
 ### Day 4 checkpoint 4E
-
-Day 4 implementation complete. The student approved publishing the branch and opening the PR. Obtain separate approval before merging. Wait for confirmation before starting Day 5 from merged main.
 
 React shares the in-memory login session across the account controls, watchlist and episode guide. Private reads use no-store. Changing accounts unmounts the private views. The progress response includes a saved flag. The guide fetches lock and special flags for at most 20 same-season episodes in one request. Title reads recheck the policy. A reveal needs a separate confirmation, never marks progress, and clears on hide, navigation, progress update or logout. Other open sessions do not receive live changes yet.
 
@@ -191,14 +224,24 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 - [ ] Follow-up: editable profiles, account settings and authorization tests for future privileged routes.
 - [x] 3. User and catalog models, permitted TV and anime metadata and original artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
 - [x] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
-- [ ] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
+- [x] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
 - [ ] 6. Authenticated WebSockets, reconnect, live comments and notifications. Test simultaneous viewers, unauthorized subscriptions, cached responses and Redis outages.
+- [ ] After Day 6. Run the SWE measurement checkpoint below and draft three evidence-backed resume bullets before starting Day 7.
 - [ ] 7. Async baseline classifier with episode evidence, confidence, job states, timeouts, retries and failure tests. Evaluate labeled examples and document blind spots before considering Python or AI.
-- [ ] 8. Structured logs, health checks and failure handling. Seed synthetic posts, benchmark with k6 or JMeter, compare indexing and caching changes under identical conditions.
+- [ ] 8. Structured logs, health checks and failure handling. Repeat the post-Day 6 benchmarks after classifier integration and check for regressions.
 - [ ] 9. Finalize Dockerfiles, Compose and GitHub Actions CI/CD. Assess AWS cost and feasibility before deployment. Verify end to end, document REST, ERD and architecture diagrams, prepare demo, interview notes and three evidence-based resume bullets.
 
 Build the dark, original, responsive interface alongside each feature, including home, discovery, search, details, watchlist, progress, protected threads, notifications and settings. Follow AGENTS.md for coding and testing conventions.
 
+## SWE measurement checkpoint after Day 6
+
+- [x] During Day 5, preserve a working pre-optimization revision, a deterministic discussion dataset and a representative paginated request. Include a mix of allowed and locked content. Capture SQL query counts and plans for the slow path.
+- [ ] During Day 6, preserve a way to compare cached and uncached public reads. Add event IDs and measure from post submission to receipt on an authorized second client. Track disconnects, missing events, duplicates and recovery separately.
+- [ ] After Day 6, seed at least 10,000 synthetic posts and ramp toward 500 simulated users. Use k6 or JMeter. Record sustained successful requests per second, p50/p95/p99 latency, error rate and achieved concurrency. Count active WebSocket connections separately. Report the highest stable load actually observed.
+- [ ] Run at least three matched trials per variant. Keep hardware, dataset, warmup, duration, request mix, load and authorization rules fixed. Change one optimization at a time. Save raw results, commands, commit IDs and a short explanation of each bottleneck. Compare median trial p95 values and report variability.
+- [ ] Verify allowed delivery and denied delivery with distinct marker text across REST, edits, search, cache, notifications and sockets where implemented. Count unique scenarios, attempts and unexpected disclosures separately. Keep all authorization checks enabled under load.
+- [ ] Draft three concise bullets covering database/API performance, real-time delivery and access control. Each should connect an engineering decision to a measured result, identify simulated workloads and link to reproducible evidence in interview notes. If a target is missed, use the observed result or choose a stronger supported finding.
+
 ## Measurement checklist
 
-Targets only. See checkpoint results above for tests. No performance benchmarks have run. Aim for 30+ meaningful tests, zero unauthorized disclosures in defined tests, 10,000+ synthetic posts, 500 simulated concurrent users, cached API p95 below 200 ms and classification F1 of at least 0.85 if supported by suitable data. Record commands, revision, hardware, versions, dataset sizes, workload, warmup, duration, error rates, percentiles and before/after results. Report precision, recall and F1 on held-out labels.
+Targets only. See checkpoint results above for tests. See the Day 5 single-reader baseline. Sustained load and cached benchmarks remain pending. Aim for 30+ meaningful tests, zero unauthorized disclosures in defined tests, 10,000+ synthetic posts, 500 simulated concurrent users, cached API p95 below 200 ms and classification F1 of at least 0.85 if supported by suitable data. Record commands, revision, hardware, versions, dataset sizes, workload, warmup, duration, error rates, percentiles and before/after results. Report precision, recall and F1 on held-out labels.
