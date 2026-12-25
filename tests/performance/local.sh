@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="$(pg_config --bindir):$PATH"
 case "${1:-}" in
-    browser|race|baseline) ;;
-    *) echo "Usage: bash tests/performance/local.sh browser|race|baseline" >&2; exit 2 ;;
+    browser|socket|race|baseline) ;;
+    *) echo "Usage: bash tests/performance/local.sh browser|socket|race|baseline" >&2; exit 2 ;;
 esac
 
 export APP_DB_PASSWORD=$(openssl rand -hex 32)

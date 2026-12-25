@@ -77,7 +77,10 @@ class DiscussionRepository {
                 INSERT INTO post_reviews(post_id,revision,reviewer_id,decision)
                 VALUES (?, ?, ?, ?) ON CONFLICT (post_id,revision) DO NOTHING
                 """, postId, revision, reviewer, decision);
-        if (changed != 0) return true;
+        return changed == 1;
+    }
+
+    boolean sameReview(long reviewer, long postId, int revision, String decision) {
         return jdbc.queryForList("""
                 SELECT reviewer_id FROM post_reviews WHERE post_id=? AND revision=? AND reviewer_id=? AND decision=?
                 """, Long.class, postId, revision, reviewer, decision).size() == 1;
@@ -139,14 +142,15 @@ class DiscussionRepository {
                 """, postId, revision, reporter, reason, details);
     }
 
-    void react(long postId, long userId, String reaction) {
-        jdbc.update("""
+    boolean react(long postId, long userId, String reaction) {
+        return jdbc.update("""
                 INSERT INTO post_reactions(post_id,user_id,reaction) VALUES (?,?,?)
                 ON CONFLICT(post_id,user_id) DO UPDATE SET reaction=excluded.reaction
-                """, postId, userId, reaction);
+                WHERE post_reactions.reaction IS DISTINCT FROM excluded.reaction
+                """, postId, userId, reaction) == 1;
     }
 
-    void removeReaction(long postId, long userId) {
-        jdbc.update("DELETE FROM post_reactions WHERE post_id=? AND user_id=?", postId, userId);
+    boolean removeReaction(long postId, long userId) {
+        return jdbc.update("DELETE FROM post_reactions WHERE post_id=? AND user_id=?", postId, userId) == 1;
     }
 }

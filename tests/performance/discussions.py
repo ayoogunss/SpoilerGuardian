@@ -158,6 +158,9 @@ path = 'discussions/6/posts'
 mode = sys.argv[1]
 if mode == 'race':
     concurrent_checks()
+elif mode == 'socket':
+    subprocess.run(['node', 'tests/performance/socket.mjs'], check=True,
+                   input=json.dumps(tokens), text=True)
 elif mode == 'browser':
     subprocess.run(['node', 'frontend/tests/discussions.browser.cjs'], check=True,
                    input=json.dumps(accounts), text=True)
