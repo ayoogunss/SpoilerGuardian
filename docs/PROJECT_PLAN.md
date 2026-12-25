@@ -4,20 +4,31 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A through 6C verified. 6D notification API verified. Four-account browser check passed. Delivery measurement pending. Ask separately before opening or merging the PR. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
+Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A through 6D verified on the pushed feature branch. Ready for PR review. Ask separately before opening or merging the PR. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
 
 ## Day 6 — live communication
 
 - [x] 6A. Add authenticated, episode-specific WebSocket subscriptions. Check role-independent sequential progress, ticket reuse, session revocation and lost access.
 - [x] 6B. Deliver post-commit refresh signals for visible posts, replies, hides, edits and reactions. Reconnect and reload the current authorized page. Verify simultaneous clients and inspect actual frames.
 - [x] 6C. Add Redis for public metadata caching and event distribution. Preserve an uncached comparison. Test outages and duplicate events. Plan ticket routing and shared signing keys before multi-instance testing.
-- [ ] 6D. Add recipient notifications, test recovery, measure delivery to a second viewer, run regression checks and prepare the Day 6 PR.
+- [x] 6D. Add recipient notifications, test recovery, measure delivery to a second viewer, run regression checks and prepare the Day 6 PR.
 
 ### Day 6 checkpoint 6D
 
 Migration 12 derives unread alerts from visible replies and parents. The immutable parent author is the single recipient. A revision-specific PostgreSQL read receipt survives Redis outages. Self-replies are excluded. Both routes require sequential access. All 13 discussion integration tests passed, including exact response shapes, foreign acknowledgements, lost access and edits.
 
 The React discussion panel displays the newest unread alert. Closing and reopening the discussion retrieves missed alerts. Chromium verified live receipt, recipient isolation, reopening, navigation, acknowledgement and recovery after a missed edit. Five Node tests and the production build passed.
+
+On 2026-12-25 all 99 Maven tests passed. After a JVM compiler crash on one run, verification passed with the test JVM limited to tier 1 and again with default settings on a clean WSL filesystem copy. No JVM flag changes committed. The socket, concurrency and two-server Redis outage checks passed. See [raw delivery timings and methodology](../tests/performance/README.md#day-6-notification-delivery-on-2026-12-25).
+
+### Proposed PR into main
+
+**Add spoiler-safe live discussions, Redis event delivery and persistent reply alerts**
+
+- Deliver refresh IDs to authorized episode subscribers and recheck permissions on retrieval.
+- Keep private data out of Redis. Cache public show details and relay updates between servers.
+- Apply Flyway V12 before serving notifications. Existing eligible replies start unread. Alerts appear within episode discussions only.
+- Review the tests above, including 30 sequential cross-server replies at 216.8 ms p95. No sustained-load claim. Missed Pub/Sub events require a refresh or reconnect.
 
 ### Day 6 checkpoint 6C
 
@@ -240,7 +251,7 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 - React and TypeScript client → REST controllers → domain services and access policies → Spring Data JPA → PostgreSQL. Optional Redis caches public show details and distributes safe refresh signals.
 - Packages under com.spoilerguardian cover auth, user, show, episode, watchlist, progress, discussion, spoiler, notification, processing, config and exception. Create each when needed.
 - A show has seasons and each season has episodes. Users link to shows through unique watchlist entries and to episodes through unique watched records. Explicit episode membership handles gaps across seasons without assuming a highest watched number.
-- Episodes own discussions. Users author posts and comments. Reactions link users to content with uniqueness constraints. Add reports, recipient notifications and classification jobs tied to content revisions. Use foreign keys, checks and query-driven indexes. Document final cardinality in the ERD.
+- Episodes own discussions. Users author posts and comments. Reactions link users to content with uniqueness constraints. Reports and reply notifications reference content revisions. Add classification jobs tied to revisions. Use foreign keys, checks and query-driven indexes. Document final cardinality in the ERD.
 - Require all relevant episodes watched or explicitly revealed by that viewer. Deny uncertain classifications. Decide reveal lifetime and prerequisites before coding. Edits invalidate prior classification. Keep the policy independent of classifier confidence. Prefer safe WebSocket references followed by authorized reads.
 
 ## Later phases
@@ -250,7 +261,7 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 - [x] 3. User and catalog models, permitted TV and anime metadata and original artwork, attribution, search, show details, genres, dates, seasons and episodes. Handle missing data, rate limits and outages. Test APIs.
 - [x] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
 - [x] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
-- [ ] 6. Authenticated WebSockets, reconnect, live comments and notifications. Test simultaneous viewers, unauthorized subscriptions, cached responses and Redis outages.
+- [x] 6. Authenticated WebSockets, reconnect, live comments and notifications. Test simultaneous viewers, unauthorized subscriptions, cached responses and Redis outages.
 - [ ] After Day 6. Run the SWE measurement checkpoint below and draft three evidence-backed resume bullets before starting Day 7.
 - [ ] 7. Async baseline classifier with episode evidence, confidence, job states, timeouts, retries and failure tests. Evaluate labeled examples and document blind spots before considering Python or AI.
 - [ ] 8. Structured logs, health checks and failure handling. Repeat the post-Day 6 benchmarks after classifier integration and check for regressions.

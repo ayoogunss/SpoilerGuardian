@@ -95,7 +95,40 @@ async function relayCheck() {
   await request(author, route, 204, { reaction: 'LIKE' }, 'PUT')
   while (events(local).length < 4 || events(remote).length < 3) await delay(30)
   assert.deepEqual(events(remote), ['ready', signal, events(local)[3]])
+  await measureReplies(peer, peerToken, remote)
   console.log('Two API servers passed authorization, fan-out, replay, outage and recovery checks.')
+}
+
+async function measureReplies(peer, recipient, remote) {
+  const posts = path + '/posts'
+  const inbox = path + '/notifications'
+  const changes = () => remote.frames.filter(frame => frame.startsWith('changed:')).length
+  const root = await request(recipient, posts, 202, { requestId: randomUUID(), body: 'question' }, 'POST', peer)
+  const before = changes()
+  await approve(root.id)
+  while (changes() === before) await delay(2)
+  const samples = []
+  for (let i = 0; i < 33; i++) {
+    const reply = await request(author, posts, 202, {
+      requestId: randomUUID(), parentId: root.id, body: 'answer ' + i,
+    })
+    // Vary arrival relative to the server's fixed-delay flush.
+    await delay((73 * i) % 200)
+    const previous = changes()
+    const start = performance.now()
+    await approve(reply.id)
+    while (changes() === previous) await delay(2)
+    const alerts = await request(recipient, inbox, 200, undefined, 'GET', peer)
+    const elapsed = performance.now() - start
+    assert.deepEqual(alerts, [{ parentId: root.id, replyId: reply.id, revision: 1 }])
+    if (i >= 3) samples.push(Math.round(elapsed * 10) / 10)
+    await request(recipient, inbox + '/' + reply.id + '/1/read', 204, undefined, 'PUT', peer)
+  }
+  assert.deepEqual(await request(recipient, inbox, 200, undefined, 'GET', peer), [])
+  assert(remote.frames.every(frame => /^(ready|ping|changed:[0-9a-f-]{36})$/.test(frame)))
+  console.log('Notification ms in run order', JSON.stringify(samples))
+  samples.sort((a, b) => a - b)
+  console.log('Approval through peer inbox GET, ms', { p50: samples[14], p95: samples[28], max: samples[29] })
 }
 
 async function singleServerCheck() {
