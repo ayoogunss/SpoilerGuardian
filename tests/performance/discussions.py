@@ -80,7 +80,7 @@ def concurrent_checks():
           review_status, edit_status)
 
 
-def baseline():
+def seed_posts():
     sql("""
     INSERT INTO discussions(episode_id) VALUES (6);
     INSERT INTO posts(episode_id,author_id,request_id)
@@ -92,6 +92,10 @@ def baseline():
     FROM posts WHERE id%5<>0;
     ANALYZE;
     """)
+
+
+def baseline():
+    seed_posts()
     # A title reveal is scoped to one response. It cannot unlock this episode's thread.
     call('POST', 'spoilers/episodes/6/reveal', locked)
     call('GET', path, locked, expected=403)
@@ -156,7 +160,11 @@ WHERE u.username <> 'Locked' OR e.id <> 5;
 """)
 path = 'discussions/6/posts'
 mode = sys.argv[1]
-if mode in ('cache', 'uncached'):
+if mode in ('feed', 'public', 'cached'):
+    from workload import measure
+    seed_posts()
+    measure(mode, sql, call, accounts['Reader']['password'])
+elif mode in ('cache', 'uncached'):
     sql('SELECT pg_stat_statements_reset()')
     details = call('GET', 'shows/1')
     assert details['title'] == 'Night Signals'

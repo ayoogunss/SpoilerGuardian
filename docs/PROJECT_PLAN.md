@@ -9,7 +9,8 @@ Day 6 merged in [PR #5](https://github.com/ayoogunss/SpoilerGuardian/pull/5) at 
 ### Benchmark progress
 
 - [x] Reproduce the single-reader baseline at `fdf142c`. On 2026-12-25 the 100 deep-page requests had p50/p95/p99 of 5.421/7.470/7.751 ms with three SELECTs each. All ten denied requests returned empty 403 responses without running a feed query. See [samples and SQL plan](../tests/performance/day6-baseline.txt).
-- [ ] Run authenticated k6 trials and compare public metadata caching.
+- [x] Three 20-second trials at 500 k6 VUs with separate sessions passed. Median valid reads/s was 1,739.65 with median trial p95 of 9.95 ms. All 11,850 expected denials returned empty 403 responses. See [trial summaries](../tests/performance/feed.jsonl).
+- [ ] Compare public metadata caching.
 - [ ] Audit disclosure checks and prepare interview evidence.
 
 ## Day 6 — live communication
