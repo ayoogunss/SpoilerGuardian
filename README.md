@@ -289,7 +289,11 @@ Leave an unlocked discussion open in two browser profiles. Approve a submitted p
 3. On `ready` and `changed:<event UUID>`, React fetches the active page through the authorized REST route. Only a committed change can schedule a refresh. Bursts can share one refresh. The server checks session status and viewing history before delivery and at idle heartbeats (`ping`, about every 25 seconds).
 4. An invalid ticket or revoked access closes the socket with 1008. Access-token expiry closes it with 4001. React retries with a fresh ticket and increasing delays, stops on denied ticket requests and reloads the current page after reconnect. Closing the discussion cancels retries.
 
-The [Spring Boot WebSocket starter](https://docs.spring.io/spring-boot/reference/messaging/websockets.html) uses the project's managed dependency versions. The first version keeps tickets and subscriptions in memory on one server. A deployed proxy must forward WebSocket upgrades and preserve the browser origin over HTTPS/WSS. See [local socket and browser checks](tests/performance/README.md).
+Set `GUARDIAN_REDIS_EVENTS=true` on each server to enable optional [Redis Pub/Sub](https://redis.io/docs/latest/develop/pubsub/) independently of the show cache. Use a dedicated Redis instance per environment. After commit, local sockets queue a refresh first. The relay publishes only the episode number and a random event UUID to `guardian:v1:discussions`. Each server ignores its last 4,096 event IDs, including its own echoes. Recipients still pass the local access check. Discussion text only comes from authorized API reads.
+
+Pub/Sub can lose events during outages. Local updates continue, but a remote tab can stay stale until a refresh, another event or a socket reconnect. Redis recovery restores future delivery without replaying missed events. This channel is unsuitable for durable notifications.
+
+The [Spring Boot WebSocket starter](https://docs.spring.io/spring-boot/reference/messaging/websockets.html) uses the project's managed dependency versions. Each server holds its own signing key, tickets and connections. Pin login, API calls and WebSocket upgrade to the same server in local tests. Before load-balanced deployment, configure shared signing keys and either sticky ticket routing or a shared atomic ticket store. A deployed proxy must forward WebSocket upgrades and preserve the browser origin over HTTPS/WSS. See [local socket and browser checks](tests/performance/README.md).
 
 ## TV catalog
 
@@ -387,7 +391,7 @@ Maven should report Java 21. The final command requires a running Docker engine.
 
 ## Architecture
 
-A Java 21 Spring Boot API serves a React and TypeScript client. PostgreSQL stores viewing history and discussions. Flyway manages schema changes. Spring WebSockets signal changes to clients connected to this instance. Redis is planned for sharing events across instances and caching public metadata.
+A Java 21 Spring Boot API serves a React and TypeScript client. PostgreSQL stores viewing history and discussions. Flyway manages schema changes. Spring WebSockets signal changes to clients connected to this instance. Optional Redis caches public show details and relays change signals between instances.
 
 The key design challenge is watching out of order. Watching episode 5 alone leaves both 4 and 5 protected until the earlier regular episodes are watched. Feeds check viewing history on each request. Future notifications and live updates must use the same checks.
 

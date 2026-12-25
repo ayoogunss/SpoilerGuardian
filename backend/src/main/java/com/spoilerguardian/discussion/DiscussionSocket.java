@@ -2,6 +2,7 @@ package com.spoilerguardian.discussion;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -9,6 +10,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.spoilerguardian.auth.LiveAccess;
 import com.spoilerguardian.spoiler.SpoilerService;
+import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
@@ -61,8 +63,16 @@ class DiscussionSocket extends TextWebSocketHandler {
         }
     }
 
+    // The publisher receives its own Redis signal. Bound replay memory per instance.
+    private final LinkedHashSet<UUID> recent = new LinkedHashSet<>();
+
+    @Order(0)
     @TransactionalEventListener
     public void committed(DiscussionChanged event) {
+        synchronized (recent) {
+            if (!recent.add(event.id())) return;
+            if (recent.size() > 4096) recent.removeFirst();
+        }
         // Coalesce bursts. Each refresh reads the latest authorized page.
         clients.values().forEach(client -> {
             var grant = client.grant;

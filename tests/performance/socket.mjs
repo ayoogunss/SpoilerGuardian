@@ -1,19 +1,21 @@
 // Node 24. Run with local.sh socket against an isolated API and database.
+import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 
-const [author, reader, moderator, locked] = JSON.parse(readFileSync(0, 'utf8'))
+const { tokens, accounts } = JSON.parse(readFileSync(0, 'utf8'))
+const [author, reader, moderator, locked] = tokens
 const host = '127.0.0.1:18085'
 const path = 'discussions/6'
 const clients = []
-const deadline = setTimeout(() => { throw Error('Socket check timed out') }, 30000)
+const deadline = setTimeout(() => { throw Error('Socket check timed out') }, 60000)
 
-async function request(token, route, expected, body, method = 'POST') {
+async function request(token, route, expected, body, method = 'POST', target = host) {
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = 'Bearer ' + token
-  const result = await fetch('http://' + host + '/api/' + route, {
+  const result = await fetch('http://' + target + '/api/' + route, {
     method, headers, body: body && JSON.stringify(body),
   })
   assert.equal(result.status, expected, route)
@@ -26,8 +28,8 @@ async function ticket(token, episode = 6) {
   return (await request(token, 'discussions/' + episode + '/live', 200)).ticket
 }
 
-function connect(value) {
-  const socket = new WebSocket('ws://' + host + '/ws/discussions')
+function connect(value, target = host) {
+  const socket = new WebSocket('ws://' + target + '/ws/discussions')
   const frames = []
   const ready = Promise.withResolvers()
   const closed = Promise.withResolvers()
@@ -52,7 +54,51 @@ async function approve(id) {
     { revision: 1, decision: 'EPISODE_ONLY' })
 }
 
-try {
+async function relayCheck() {
+  const container = process.env.SG_CACHE_ID
+  const channel = 'guardian:v1:discussions'
+  const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', timeout: 10000 }).trim()
+  const redis = (...args) => docker('exec', container, 'redis-cli', '--raw', ...args)
+  async function subscribers() {
+    for (let i = 0; i < 60; i++) {
+      if (redis('PUBSUB', 'NUMSUB', channel) === channel + '\n2') return
+      await delay(200)
+    }
+    assert.fail('Expected two Redis subscribers')
+  }
+  const peer = '127.0.0.1:18086'
+  const login = async creds => (await request(null, 'auth/login', 200, creds, 'POST', peer)).accessToken
+  const peerToken = await login(accounts.Reader)
+  await request(await login(accounts.Locked), path + '/live', 403, undefined, 'POST', peer)
+  const remote = connect((await request(peerToken, path + '/live', 200, undefined, 'POST', peer)).ticket, peer)
+  const local = connect(await ticket(author))
+  const events = client => client.frames.filter(frame => frame !== 'ping')
+  await Promise.all([local.ready, remote.ready, subscribers()])
+  const { id } = await request(author, path + '/posts', 202, { body: 'relay sentinel', requestId: randomUUID() })
+  await delay(500)
+  for (const client of [local, remote]) assert.deepEqual(events(client), ['ready'])
+  await approve(id)
+  while (events(local).length < 2 || events(remote).length < 2) await delay(30)
+  const signal = events(local)[1]
+  assert.match(signal, /^changed:[0-9a-f-]{36}$/)
+  assert.equal(redis('PUBLISH', channel, '6:' + signal.slice(8)), '2')
+  redis('PUBLISH', channel, '6:untrusted text')
+  await delay(600)
+  for (const client of [local, remote]) assert.deepEqual(events(client), ['ready', signal])
+  const route = path + '/posts/' + id + '/reaction'
+  docker('stop', container)
+  await request(moderator, route, 204, { reaction: 'LIKE' }, 'PUT')
+  while (events(local).length < 3) await delay(30)
+  assert.equal(events(remote).length, 2)
+  docker('start', container)
+  await subscribers()
+  await request(author, route, 204, { reaction: 'LIKE' }, 'PUT')
+  while (events(local).length < 4 || events(remote).length < 3) await delay(30)
+  assert.deepEqual(events(remote), ['ready', signal, events(local)[3]])
+  console.log('Two API servers passed authorization, fan-out, replay, outage and recovery checks.')
+}
+
+async function singleServerCheck() {
   await request(null, path + '/live', 401)
   await request(locked, path + '/live', 403)
   await denied(randomUUID())
@@ -84,6 +130,11 @@ try {
   assert.deepEqual(first.frames, second.frames)
   assert.deepEqual(unrelated.frames, ['ready'])
   console.log('Socket authorization, isolation, safe event, replay, unwatch and logout checks passed.')
+}
+
+try {
+  if (accounts) await relayCheck()
+  else await singleServerCheck()
 } finally {
   clearTimeout(deadline)
   for (const socket of clients) socket.close()

@@ -6,6 +6,7 @@ Run from the repository root on Linux or WSL as a regular user. Build the JAR wi
 bash tests/performance/local.sh uncached
 bash tests/performance/local.sh cache
 bash tests/performance/local.sh socket
+bash tests/performance/local.sh relay
 bash tests/performance/local.sh race
 bash tests/performance/local.sh baseline
 ```
@@ -19,6 +20,7 @@ NODE_PATH="$tools_dir/node_modules" bash tests/performance/local.sh browser
 ## What each run checks
 
 - **uncached** and **cache** issue ten identical public details requests and count the actual PostgreSQL show SELECTs. The cache mode requires Docker and creates its own disposable Redis 8.12.2 container on a random loopback port. It inspects the only key after private reads, checks the TTL, corrupts the cached JSON to exercise recovery, then stops that container and checks public fallback and private denial.
+- **relay** uses Docker, a temporary Redis and two API processes on ports 18085 and 18086 sharing PostgreSQL. Each client signs in on its own server. It checks denial, matching refresh IDs, replay suppression, local delivery while Redis is stopped and remote delivery after restart.
 - **socket** uses Node WebSocket clients to check anonymous and locked requests, invalid and replayed tickets, simultaneous subscribers, episode isolation and the exact event format. It exercises rechecks after progress removal and logout. A pending post and a duplicate review must not trigger a refresh.
 - **race** releases HTTP clients together using a thread barrier. Eight duplicate submissions must return one ID. Eight likes must leave one reaction. Four edits using the same expected revision must yield one 200 and three 409s. A review racing a new edit may succeed before the edit or return 409 afterwards. Neither ordering may publish the latest unreviewed text.
 - **browser** uses separate Chromium contexts for an author, a reader, a moderator and a viewer missing episode 5. It exercises submission, approval, sorting, reactions, replies, report dismissal, editing, keyboard dismissal and narrow layouts. It also checks that live delivery preserves an unsent draft, forces a disconnect during an edit and verifies the restored connection refreshes the page without exposing the edit.

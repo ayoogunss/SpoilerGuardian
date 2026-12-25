@@ -189,9 +189,9 @@ if mode in ('cache', 'uncached'):
         print('Public-only key, expiry, malformed data and outage checks passed.')
 elif mode == 'race':
     concurrent_checks()
-elif mode == 'socket':
+elif mode in ('socket', 'relay'):
     subprocess.run(['node', 'tests/performance/socket.mjs'], check=True,
-                   input=json.dumps(tokens), text=True)
+                   input=json.dumps(dict(tokens=tokens, accounts=accounts if mode == 'relay' else None)), text=True)
 elif mode == 'browser':
     subprocess.run(['node', 'frontend/tests/discussions.browser.cjs'], check=True,
                    input=json.dumps(accounts), text=True)
