@@ -4,7 +4,7 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A through 6C verified. 6D notification API verified. Browser and delivery checks pending. Ask separately before opening or merging the PR. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
+Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A through 6C verified. 6D notification API verified. Four-account browser check passed. Delivery measurement pending. Ask separately before opening or merging the PR. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
 
 ## Day 6 — live communication
 
@@ -16,6 +16,8 @@ Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at 
 ### Day 6 checkpoint 6D
 
 Migration 12 derives unread alerts from visible replies and parents. The immutable parent author is the single recipient. A revision-specific PostgreSQL read receipt survives Redis outages. Self-replies are excluded. Both routes require sequential access. All 13 discussion integration tests passed, including exact response shapes, foreign acknowledgements, lost access and edits.
+
+The React discussion panel displays the newest unread alert. Closing and reopening the discussion retrieves missed alerts. Chromium verified live receipt, recipient isolation, reopening, navigation, acknowledgement and recovery after a missed edit. Five Node tests and the production build passed.
 
 ### Day 6 checkpoint 6C
 

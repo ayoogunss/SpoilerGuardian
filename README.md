@@ -213,6 +213,8 @@ The public episode list omits all titles and summaries. Title reveals have no ef
 
 | Route | Behavior |
 | --- | --- |
+| GET /api/discussions/{episodeId}/notifications | Up to ten unread approved replies to your posts, highest reply ID first. Each item contains only parentId, replyId and revision. |
+| PUT /api/discussions/{episodeId}/notifications/{replyId}/{revision}/read | Mark your visible reply alert read. Returns 204 even for stale, foreign or repeated IDs. |
 | POST /api/discussions/{episodeId}/posts | Accept a pending post. Return 202 with only the post ID. |
 | GET /api/discussions/{episodeId}/posts?size=20 | Return a newest-first page of approved posts and nextBefore. |
 
@@ -283,6 +285,10 @@ erDiagram
 ## Live episode updates
 
 Leave an unlocked discussion open in two browser profiles. Approve a submitted post in the moderator profile. The other profile should fetch the new page automatically. Try a reply while the other viewer has **Replies** open. Edits to visible messages, hides and reaction changes also trigger refreshes. New pending text and reports stay out of viewer events. Use **Refresh** to check for new moderation work.
+
+Inside an open episode discussion, **New reply to your post** shows the most recent unread alert by reply ID. **View replies** opens the parent thread, sorted newest first. **Mark as read** dismisses one version and advances to the next alert. The inbox refreshes on opening, reconnect, a change signal or manual refresh. Closed threads have no live badge.
+
+Both notification routes require sequential viewing access. PostgreSQL derives alerts from approved replies and approved parents, excluding self-replies. A root post has one immutable author, so the read receipt needs only the reply and revision. A newly approved revision gets a fresh alert. Editing or hiding either post removes it from the visible inbox until both qualify again. This design covers existing approved replies, including those before migration 12. Redis never stores read receipts or notification bodies.
 
 1. The browser sends a bearer-authenticated `POST /api/discussions/{episodeId}/live` without a body. The server checks sequential viewing access and returns a non-cacheable JSON object containing a single-use ticket valid for 15 seconds. Missing authentication returns 401, locked access 403 and unknown episodes 404.
 2. Open a same-origin WebSocket at `/ws/discussions`. Vite forwards the upgrade to Spring Boot. Send only the ticket UUID as the first text frame within five seconds. Each connection subscribes to one episode. The URL carries no credential.

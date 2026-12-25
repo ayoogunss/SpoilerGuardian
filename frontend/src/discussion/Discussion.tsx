@@ -15,6 +15,7 @@ type Review = {
   id?: number; reason?: string; details?: string
 }
 type Page<T> = { items: T[]; nextBefore: number | null }
+type ReplyAlert = { replyId: number; parentId: number; revision: number }
 type Mode = 'posts' | 'pending' | 'reports'
 type Send = (path: string, method: string, body: object | undefined, notice: string) => Promise<boolean>
 
@@ -41,6 +42,9 @@ function Thread({ session, episode, label, show, close }: Props & { close: () =>
     + (parent ? '&parentId=' + parent : '') : '/api/moderation/' + mode + '?episodeId=' + episode
   const cursor = history.at(-1)
   const page = usePrivate<Page<Post | Review>>(session, url + '&size=10' + (cursor ? '&before=' + cursor : ''))
+  const inbox = '/api/discussions/' + episode + '/notifications'
+  const alerts = usePrivate<ReplyAlert[]>(session, inbox, page.version)
+  const newest = alerts.data?.[0]
   const next = page.data?.nextBefore
   const live = useLive(session, episode, page.reload)
 
@@ -102,6 +106,19 @@ function Thread({ session, episode, label, show, close }: Props & { close: () =>
         {mode === 'posts' && ['ADMIN', 'MODERATOR'].includes(session.account.role)
           && <button aria-expanded={warning} onClick={() => setWarning(!warning)}>Moderate</button>}
       </div>
+      {mode === 'posts' && !page.error && <div aria-live="polite">
+        {alerts.error ? <p>Reply alerts unavailable. Refresh to retry.</p>
+          : newest && <aside className="reply-alert">
+            <div className="thread-row">
+              <strong>New reply to your post</strong>
+              <button onClick={() => { setOldest(false); navigate('posts', newest.parentId) }}>
+                View replies
+              </button>
+              <button onClick={() => send(inbox + '/' + newest.replyId + '/' + newest.revision + '/read',
+                'PUT', undefined, 'Marked as read.')}>Mark as read</button>
+            </div>
+          </aside>}
+      </div>}
       {warning && <aside>
         <p>Unreviewed text and reports may spoil later episodes.</p>
         <div className="thread-row"><button onClick={() => navigate('pending')}>Review pending</button>
