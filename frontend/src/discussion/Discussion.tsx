@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Session } from '../auth/session'
 import { usePrivate } from '../catalog/privateData'
+import { useLive } from './useLive'
 import './discussion.css'
 
 type Props = { session: Session; episode: number; label: string; show: string }
@@ -41,6 +42,7 @@ function Thread({ session, episode, label, show, close }: Props & { close: () =>
   const cursor = history.at(-1)
   const page = usePrivate<Page<Post | Review>>(session, url + '&size=10' + (cursor ? '&before=' + cursor : ''))
   const next = page.data?.nextBefore
+  const live = useLive(session, episode, page.reload)
 
   useEffect(() => {
     const node = dialog.current!
@@ -84,6 +86,7 @@ function Thread({ session, episode, label, show, close }: Props & { close: () =>
   return <dialog ref={dialog} className="thread" aria-labelledby="thread-title" onCancel={close}>
     <div className="thread-row">
       <strong className="thread-show">{show} · {label}</strong>
+      <small className="live-state" role="status" data-live={live === 'Live'}>{live}</small>
       <button onClick={close} aria-label="Close discussion">✕</button>
     </div>
     <h2 id="thread-title">{mode === 'pending' ? 'Pending review' : mode === 'reports' ? 'Reports'
@@ -107,12 +110,12 @@ function Thread({ session, episode, label, show, close }: Props & { close: () =>
       {mode === 'posts' && !page.error && <Composer key={parent ?? 'root'} parent={parent} base={base} send={send} />}
       <div aria-live="polite" className="thread-note">{busy ? 'Saving…' : notice}</div>
       {error && <p role="alert">{error}</p>}
-      {page.pending ? <p role="status">Loading…</p> : page.error || !page.data
+      {page.pending && !page.data ? <p role="status">Loading…</p> : page.error || !page.data
         ? <p role="alert">Couldn’t open this page. Check your access and refresh.</p>
         : <>
           {!page.data.items.length && <p>{mode === 'posts' ? 'No approved messages here yet.' : 'Queue clear.'}</p>}
           {page.data.items.map(item => 'author' in item
-            ? <Message key={item.id} post={item} base={base} send={send}
+            ? <Message key={item.id + "-" + item.revision} post={item} base={base} send={send}
               replies={parent ? undefined : () => navigate('posts', item.id)} />
             : <ReviewCard key={item.id ?? item.postId} item={item} send={send} />)}
           <div className="thread-row">

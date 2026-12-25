@@ -18,3 +18,6 @@
 .thread article p { white-space: pre-wrap; margin: 12px 0; font-size: 16px }
 .thread-note { color: #ffc483; margin: 12px 0 }
 .thread article .thread-row:last-child { justify-content: start }
+.thread .live-state { margin-left: auto; font-weight: 600; font-size: 13px }
+.thread .live-state::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--orange) }
+.thread .live-state[data-live=true]::before { background: var(--pink); box-shadow: 0 0 10px var(--pink) }

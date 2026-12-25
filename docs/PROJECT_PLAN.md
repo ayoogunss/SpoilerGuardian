@@ -4,7 +4,20 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 4 merged through [PR #3](https://github.com/ayoogunss/SpoilerGuardian/pull/3) at `427ea38`. Day 5 verified through 5E locally on `community-discussions`. Only 5A–5B published. Next ask for approval to push the remaining commits and open the PR. Get separate approval to merge. Start Day 6 from merged main after confirmation. Preserve baseline evidence during Days 5 and 6. The student wants a dedicated SWE benchmarking and resume checkpoint immediately after Day 6, before classifier work.
+Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. The student requested the first half only. Resume at 6C after confirmation. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
+
+## Day 6 — live communication
+
+- [x] 6A. Add authenticated, episode-specific WebSocket subscriptions. Check role-independent sequential progress, ticket reuse, session revocation and lost access.
+- [x] 6B. Deliver post-commit refresh signals for visible posts, replies, hides, edits and reactions. Reconnect and reload the current authorized page. Verify simultaneous clients and inspect actual frames.
+- [ ] 6C. Add Redis for public metadata caching and event distribution. Preserve an uncached comparison. Test outages and duplicate events. Plan ticket routing and shared signing keys before multi-instance testing.
+- [ ] 6D. Add recipient notifications, test recovery, measure delivery to a second viewer, run regression checks and prepare the Day 6 PR.
+
+### Day 6 checkpoints 6A and 6B
+
+On 2026-12-22 Maven verify passed all 91 existing tests on Java 21 and PostgreSQL 16.16. Five Node session tests and the production build passed. Two additional end-to-end checks ran on disposable clusters. See [test commands](../tests/performance/README.md). The direct socket check confirmed matching change IDs across two authorized connections, no update to a different episode, rejection of an invalid or spent ticket and closed connections after unwatch or logout. Four Chromium accounts verified live posts, replies, likes, draft preservation and recovery after deliberately missing an edit.
+
+The REST API supplies a short-lived ticket. A socket receives only readiness, liveness and random change IDs. Each refresh repeats the normal REST authorization. Spring publishes changes after commit. The server checks pending changes every 200 ms and keeps at most one outstanding ID per connection. This is a refresh mechanism with no durable replay. Measure approvals separately from human moderation wait time. Per-recipient database checks and a single delivery loop can limit throughput. No concurrency capacity or latency claims yet.
 
 ## Day 5 — community discussions
 
@@ -21,7 +34,7 @@ On 2026-12-22 Maven verify passed 91 tests including 10 discussion tests on Java
 - **5C** V11 represents comments as one level of replies. A composite foreign key requires a root in the same episode. Replies are approved independently and require a visible parent. A report applies to the version seen by the reporter. Another moderator can hide it or dismiss the report. Pre-V11 reports lack a revision and stay outside the actionable queue. During review we fixed a report queue path that could show a reply after its parent disappeared. The regression check verifies the response body.
 - **5D** Discuss opens on unlocked episode rows. React supports sorting, cursor pagination, posting, editing approved messages, likes, replies and reporting. Moderators opt into queues after a warning. Refresh manually until Day 6. Chromium checked approval, reporting, replies, edit protection, keyboard dismissal, a locked account and a 320px viewport.
 - **5E** Backend revision 7fdd0a7 is the reference for later tests. The final 100 sequential reads over 10,000 posts recorded 6.542 ms p95. Each allowed request used three SELECTs. Ten denied requests each used two SELECTs and returned empty 403s. Review the merge join on deep pages during the post-Day 6 measurements. No load or speedup claims yet.
-- [ ] Publish remaining commits and open the Day 5 PR after approval. Review, merge with separate approval and sync main.
+- [x] Published and merged Day 5 in PR #4. Kept the feature branch and synchronized main.
 
 ### Day 5 checkpoint 5B
 

@@ -4,7 +4,7 @@ A community project for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 5 adds moderated episode threads, replies, reactions and reporting. React and TypeScript connect to a Java 21 Spring Boot API backed by PostgreSQL. Sign in to track individual episodes and unlock discussions. Moderators review each version before publication. Use **Refresh** to see new activity. Live delivery is planned for Day 6.
+Day 6 adds live updates for moderated episode discussions. React and TypeScript connect to a Java 21 Spring Boot API backed by PostgreSQL. Sign in to track individual episodes and unlock discussions. Moderators review each version before publication. Open **Discuss** on an unlocked episode. **Live** indicates an active subscription. **Refresh** remains available during reconnects.
 
 See the [project plan](docs/PROJECT_PLAN.md) and [reproducible discussion baseline](tests/performance/README.md).
 
@@ -235,7 +235,7 @@ For visible posts, append `/{postId}/reaction` to the thread's posts URL and PUT
 
 1. Sign in and watch the first regular episode in a show. Select **Discuss**, write a post and submit it for review.
 2. In a separate browser profile, sign in as a moderator who has watched that episode. Select **Discuss → Moderate → Review pending** and approve the post if it is safe. For a first local moderator, register a dedicated account, then use the local administrator connection below with its exact username. Sign in again to update the controls.
-3. Refresh the first thread. Try **Replies**, like a message, or edit your post. The edited version must be reviewed again.
+3. Watch the approved post appear in the first thread. Try **Replies**, like a message, or edit your post. The edited version must be reviewed again.
 
 ```bash
 docker compose exec db psql -U postgres -d spoilerguardian
@@ -265,6 +265,17 @@ erDiagram
     POSTS ||--o{ POST_REACTIONS : receives
     USERS ||--o{ POST_REACTIONS : reacts
 ```
+
+## Live episode updates
+
+Leave an unlocked discussion open in two browser profiles. Approve a submitted post in the moderator profile. The other profile should fetch the new page automatically. Try a reply while the other viewer has **Replies** open. Edits to visible messages, hides and reaction changes also trigger refreshes. New pending text and reports stay out of viewer events. Use **Refresh** to check for new moderation work.
+
+1. The browser sends a bearer-authenticated `POST /api/discussions/{episodeId}/live` without a body. The server checks sequential viewing access and returns a non-cacheable JSON object containing a single-use ticket valid for 15 seconds. Missing authentication returns 401, locked access 403 and unknown episodes 404.
+2. Open a same-origin WebSocket at `/ws/discussions`. Vite forwards the upgrade to Spring Boot. Send only the ticket UUID as the first text frame within five seconds. Each connection subscribes to one episode. The URL carries no credential.
+3. On `ready` and `changed:<event UUID>`, React fetches the active page through the authorized REST route. Only a committed change can schedule a refresh. Bursts can share one refresh. The server checks session status and viewing history before delivery and at idle heartbeats (`ping`, about every 25 seconds).
+4. An invalid ticket or revoked access closes the socket with 1008. Access-token expiry closes it with 4001. React retries with a fresh ticket and increasing delays, stops on denied ticket requests and reloads the current page after reconnect. Closing the discussion cancels retries.
+
+The [Spring Boot WebSocket starter](https://docs.spring.io/spring-boot/reference/messaging/websockets.html) uses the project's managed dependency versions. The first version keeps tickets and subscriptions in memory on one server. A deployed proxy must forward WebSocket upgrades and preserve the browser origin over HTTPS/WSS. See [local socket and browser checks](tests/performance/README.md).
 
 ## TV catalog
 
@@ -362,7 +373,7 @@ Maven should report Java 21. The final command requires a running Docker engine.
 
 ## Architecture
 
-A Java 21 Spring Boot API serves a React and TypeScript client. PostgreSQL stores viewing history and discussions. Flyway manages schema changes. Redis and WebSockets will follow once access controls are tested.
+A Java 21 Spring Boot API serves a React and TypeScript client. PostgreSQL stores viewing history and discussions. Flyway manages schema changes. Spring WebSockets signal changes to clients connected to this instance. Redis is planned for sharing events across instances and caching public metadata.
 
 The key design challenge is watching out of order. Watching episode 5 alone leaves both 4 and 5 protected until the earlier regular episodes are watched. Feeds check viewing history on each request. Future notifications and live updates must use the same checks.
 
