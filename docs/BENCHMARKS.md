@@ -32,3 +32,17 @@ One hot show, 100 VUs, three 15-second trials per variant after a 10-second warm
 **Did caching help?** Redis removed repeated show queries once warm. It added a network hop and JSON handling for a small DTO. Median trial p95 increased by about 1 ms, and the ranges overlapped. Both variants met the 200 ms target in this test. Keep the cache optional. Fixed pacing limits throughput, and trial order could influence the results.
 
 **What about cold starts?** Warmup recorded 100 show queries for one cold key and p99 of 940 ms. This is consistent with concurrent cache misses. The timed window fit inside the 60-second TTL. Test request coalescing and repeated expirations before claiming similar savings across a larger catalog.
+
+## Delivery and spoiler checks
+
+Run `bash tests/performance/local.sh cache` with Node 24 and Docker. See the [samples and named checks](../tests/performance/disclosure.txt). Two authenticated sockets ran on one server. The intended viewer subscribed to episode 6 and a control connection subscribed to episode 4. The script submitted 33 sequential replies, immediately requesting moderator approval after each submission. It waited for a change signal before the next submission. After three warmups the nearest-rank p50/p95/max for 30 samples were 124.3/218.5/218.8 ms from submission start through receipt of the signal. This includes a scripted review round trip and excludes refetch and rendering. All 33 signals arrived with distinct IDs, no duplicates or missing signals through the observation window, and no changes on the control socket. No disconnect was induced during timing.
+
+The audit executed 12 named scenarios once each with zero unexpected disclosures. It checked pending and locked feeds, locked ticket issuance, episode isolation, safe frame format, recipient-only notification references, foreign and locked inboxes, edited replies in the feed and inbox, catalog search and the single public Redis key. Positive checks verified eligible readers saw the approved markers. These are defined regression cases. They cannot detect every misclassified spoiler. The 11,850 locked feed attempts in the load trials are repetitions of one rule.
+
+**How do disconnected users catch up?** The socket carries an opaque change ID. An authorized GET recovers current data, including unread reply alerts, when a discussion opens or reconnects. A separate Day 6 browser test forced one disconnect and recovered a missed edit. The [two-server trial](../tests/performance/README.md#day-6-notification-delivery-on-2026-12-25) stopped Redis once, confirmed local delivery and resumed remote updates after restart. Its 216.8 ms p95 measures approval through the peer inbox response. It has different timing boundaries from the single-server trial. Neither test establishes exactly-once delivery.
+
+## Resume bullets
+
+- Built a Java 21 and Spring Boot discussion API backed by PostgreSQL, sustaining a median 1,740 successful reads/s with 9.95 ms median trial p95 across three local k6 runs with 500 virtual users and 10,000 posts.
+- Implemented authenticated WebSockets and Redis Pub/Sub across two Spring Boot instances, measuring 216.8 ms p95 from approval to a second viewer’s inbox response across 30 sequential local trials.
+- Enforced episode-level access across REST, notifications and WebSockets, verifying 11,850 empty HTTP 403 responses under load and zero unexpected disclosures in 12 targeted regression scenarios.

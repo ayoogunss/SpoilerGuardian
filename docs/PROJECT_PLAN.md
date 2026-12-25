@@ -4,14 +4,14 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 6 merged in [PR #5](https://github.com/ayoogunss/SpoilerGuardian/pull/5) at `fdf142c`. The active branch is `benchmark-performances`. Finish the SWE measurement checkpoint before classification. Ask separately before opening and merging a PR.
+Day 6 merged in [PR #5](https://github.com/ayoogunss/SpoilerGuardian/pull/5) at `fdf142c`. The active branch is `benchmark-performances`. SWE measurement checkpoint complete. Review [results and resume drafts](BENCHMARKS.md). Next, request approval for a PR into main. Day 7 classification waits for the merge and student confirmation. Ask separately before opening and merging a PR.
 
 ### Benchmark progress
 
 - [x] Reproduce the single-reader baseline at `fdf142c`. On 2026-12-25 the 100 deep-page requests had p50/p95/p99 of 5.421/7.470/7.751 ms with three SELECTs each. All ten denied requests returned empty 403 responses without running a feed query. See [samples and SQL plan](../tests/performance/day6-baseline.txt).
 - [x] Three 20-second trials at 500 k6 VUs with separate sessions passed. Median valid reads/s was 1,739.65 with median trial p95 of 9.95 ms. All 11,850 expected denials returned empty 403 responses. See [trial summaries](../tests/performance/feed.jsonl).
 - [x] Three matched trials per variant. Redis avoided 18,000 warm show queries but increased median trial p95 from 4.62 to 5.63 ms. See [benchmark notes](BENCHMARKS.md).
-- [ ] Audit disclosure checks and prepare interview evidence.
+- [x] Ran 12 disclosure scenarios, the 33-reply delivery check and socket regression. Recorded raw data and three resume drafts in [benchmark notes](BENCHMARKS.md).
 
 ## Day 6 — live communication
 
@@ -269,7 +269,7 @@ Use one Spring Boot process so progress, authorization and discussion writes can
 - [x] 4. Private watchlists, individual watched records, completed and in-progress views, configurable spoiler policy, explicit reveals and automatic unlock. Test gaps, season boundaries, unwatched episodes and cross-user access.
 - [x] 5. Episode threads, post edits, comments, reactions, reports, moderation, sorting and pagination. Test duplicate writes, races, later spoilers on edits and leaks in REST, search and feeds.
 - [x] 6. Authenticated WebSockets, reconnect, live comments and notifications. Test simultaneous viewers, unauthorized subscriptions, cached responses and Redis outages.
-- [ ] After Day 6. Run the SWE measurement checkpoint below and draft three evidence-backed resume bullets before starting Day 7.
+- [x] After Day 6. Run the SWE measurement checkpoint below and draft three evidence-backed resume bullets before starting Day 7.
 - [ ] 7. Async baseline classifier with episode evidence, confidence, job states, timeouts, retries and failure tests. Evaluate labeled examples and document blind spots before considering Python or AI.
 - [ ] 8. Structured logs, health checks and failure handling. Repeat the post-Day 6 benchmarks after classifier integration and check for regressions.
 - [ ] 9. Finalize Dockerfiles, Compose and GitHub Actions CI/CD. Assess AWS cost and feasibility before deployment. Verify end to end, document REST, ERD and architecture diagrams, prepare demo, interview notes and three evidence-based resume bullets.
@@ -279,12 +279,12 @@ Build the dark, original, responsive interface alongside each feature, including
 ## SWE measurement checkpoint after Day 6
 
 - [x] During Day 5, preserve a working pre-optimization revision, a deterministic discussion dataset and a representative paginated request. Include a mix of allowed and locked content. Capture SQL query counts and plans for the slow path.
-- [ ] During Day 6, preserve a way to compare cached and uncached public reads. Add event IDs and measure from post submission to receipt on an authorized second client. Track disconnects, missing events, duplicates and recovery separately.
-- [ ] After Day 6, seed at least 10,000 synthetic posts and ramp toward 500 simulated users. Use k6 or JMeter. Record sustained successful requests per second, p50/p95/p99 latency, error rate and achieved concurrency. Count active WebSocket connections separately. Report the highest stable load actually observed.
-- [ ] Run at least three matched trials per variant. Keep hardware, dataset, warmup, duration, request mix, load and authorization rules fixed. Change one optimization at a time. Save raw results, commands, commit IDs and a short explanation of each bottleneck. Compare median trial p95 values and report variability.
-- [ ] Verify allowed delivery and denied delivery with distinct marker text across REST, edits, search, cache, notifications and sockets where implemented. Count unique scenarios, attempts and unexpected disclosures separately. Keep all authorization checks enabled under load.
-- [ ] Draft three concise bullets covering database/API performance, real-time delivery and access control. Each should connect an engineering decision to a measured result, identify simulated workloads and link to reproducible evidence in interview notes. If a target is missed, use the observed result or choose a stronger supported finding.
+- [x] During Day 6, preserve a way to compare cached and uncached public reads. Add event IDs and measure from post submission to receipt on an authorized second client. Track disconnects, missing events, duplicates and recovery separately.
+- [x] After Day 6, seed at least 10,000 synthetic posts and ramp toward 500 simulated users. Use k6 or JMeter. Record sustained successful requests per second, p50/p95/p99 latency, error rate and achieved concurrency. Count active WebSocket connections separately. Report the highest stable load actually observed.
+- [x] Run at least three matched trials per variant. Keep hardware, dataset, warmup, duration, request mix, load and authorization rules fixed. Change one optimization at a time. Save raw results, commands, commit IDs and a short explanation of each bottleneck. Compare median trial p95 values and report variability.
+- [x] Verify allowed delivery and denied delivery with distinct marker text across REST, edits, search, cache, notifications and sockets where implemented. Count unique scenarios, attempts and unexpected disclosures separately. Keep all authorization checks enabled under load.
+- [x] Draft three concise bullets covering database/API performance, real-time delivery and access control. Each should connect an engineering decision to a measured result, identify simulated workloads and link to reproducible evidence in interview notes. If a target is missed, use the observed result or choose a stronger supported finding.
 
 ## Measurement checklist
 
-Targets only. See checkpoint results above for tests. See the Day 5 single-reader baseline. Sustained load and cached benchmarks remain pending. Aim for 30+ meaningful tests, zero unauthorized disclosures in defined tests, 10,000+ synthetic posts, 500 simulated concurrent users, cached API p95 below 200 ms and classification F1 of at least 0.85 if supported by suitable data. Record commands, revision, hardware, versions, dataset sizes, workload, warmup, duration, error rates, percentiles and before/after results. Report precision, recall and F1 on held-out labels.
+Targets only. See checkpoint results above for tests. See the Day 5 single-reader baseline. Short k6 load trials and matched cached trials are recorded in [benchmark notes](BENCHMARKS.md). Long-duration production capacity remains untested. Aim for 30+ meaningful tests, zero unauthorized disclosures in defined tests, 10,000+ synthetic posts, 500 simulated concurrent users, cached API p95 below 200 ms and classification F1 of at least 0.85 if supported by suitable data. Record commands, revision, hardware, versions, dataset sizes, workload, warmup, duration, error rates, percentiles and before/after results. Report precision, recall and F1 on held-out labels.

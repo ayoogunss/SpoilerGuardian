@@ -6,6 +6,8 @@ A community project for TV and anime fans to discover shows, track episodes and 
 
 Day 6 adds live updates for moderated episode discussions. React and TypeScript connect to a Java 21 Spring Boot API backed by PostgreSQL. Sign in to track individual episodes and unlock discussions. Moderators review each version before publication. Open **Discuss** on an unlocked episode. **Live** indicates an active subscription. **Refresh** remains available during reconnects.
 
+Local k6 trials exercised 500 authenticated virtual users against 10,000 posts. See [benchmark results, raw data and limitations](docs/BENCHMARKS.md).
+
 See the [project plan](docs/PROJECT_PLAN.md) and [reproducible discussion baseline](tests/performance/README.md).
 
 ## Run the backend

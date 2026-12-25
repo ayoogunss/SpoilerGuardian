@@ -188,6 +188,8 @@ elif mode in ('cache', 'uncached'):
         call('GET', path, locked, expected=403)
         call('GET', 'progress/shows/1', reader)
         assert redis('KEYS', '*') == key
+        subprocess.run(['node', 'tests/performance/socket.mjs', 'audit'], check=True,
+                       input=json.dumps(dict(tokens=tokens)), text=True)
         redis('SET', key, 'bad-json')
         assert call('GET', 'shows/1') == details
         assert json.loads(redis('GET', key)) == details
