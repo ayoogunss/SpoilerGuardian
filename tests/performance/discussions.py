@@ -156,7 +156,38 @@ WHERE u.username <> 'Locked' OR e.id <> 5;
 """)
 path = 'discussions/6/posts'
 mode = sys.argv[1]
-if mode == 'race':
+if mode in ('cache', 'uncached'):
+    sql('SELECT pg_stat_statements_reset()')
+    details = call('GET', 'shows/1')
+    assert details['title'] == 'Night Signals'
+    for _ in range(9):
+        assert call('GET', 'shows/1') == details
+    reads = sql("""SELECT sum(calls) FROM pg_stat_statements WHERE userid='guardian_app'::regrole
+                   AND query LIKE 'SELECT id, title, premiered_on, source_url, summary,%'""")
+    print(mode, 'show SELECTs for ten requests:', reads)
+    assert int(reads) == (1 if mode == 'cache' else 10)
+    if mode == 'cache':
+        container = os.environ['SG_CACHE_ID']
+
+        def redis(*args):
+            return subprocess.check_output(['docker', 'exec', container, 'redis-cli', '--raw', *args],
+                                           text=True).strip()
+
+        key = 'guardian:v1:show:1'
+        assert json.loads(redis('GET', key)) == details
+        assert 0 < int(redis('TTL', key)) <= 60
+        call('GET', path, reader)
+        call('GET', path, locked, expected=403)
+        call('GET', 'progress/shows/1', reader)
+        assert redis('KEYS', '*') == key
+        redis('SET', key, 'bad-json')
+        assert call('GET', 'shows/1') == details
+        assert json.loads(redis('GET', key)) == details
+        subprocess.run(['docker', 'stop', container], check=True, stdout=subprocess.DEVNULL)
+        assert call('GET', 'shows/1') == details
+        call('GET', path, locked, expected=403)
+        print('Public-only key, expiry, malformed data and outage checks passed.')
+elif mode == 'race':
     concurrent_checks()
 elif mode == 'socket':
     subprocess.run(['node', 'tests/performance/socket.mjs'], check=True,

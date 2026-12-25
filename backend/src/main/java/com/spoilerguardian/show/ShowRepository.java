@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,8 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 class ShowRepository {
     private final JdbcTemplate jdbc;
 
-    ShowRepository(JdbcTemplate jdbc) {
+    private final ApplicationEventPublisher events;
+
+    ShowRepository(JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.events = events;
     }
 
     @Transactional
@@ -71,6 +75,7 @@ class ShowRepository {
         if (Arrays.stream(counts).anyMatch(count -> count != 1 && count != Statement.SUCCESS_NO_INFO)) {
             throw new DataIntegrityViolationException("Episode belongs to another season");
         }
+        events.publishEvent(new ShowCache.Imported(id));
         return id;
     }
 }

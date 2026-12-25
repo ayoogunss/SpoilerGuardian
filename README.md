@@ -38,6 +38,20 @@ The server listens on the loopback interface. Open the links below or use curl i
 
 Run `./mvnw test` in backend with the database running and both passwords exported. The tests start Spring Boot on a random port and verify HTTP responses, PostgreSQL privileges and user persistence. Repository tests roll back their rows after each test.
 
+## Optional public show cache
+
+Docker Compose provides Redis 8.12.2 on loopback port 6380. Start the service at the repository root, then run the packaged backend with the same database environment as above.
+
+```bash
+docker compose up -d --wait redis
+docker compose exec redis redis-cli ping
+java -jar backend/target/spoilerguardian-0.0.1-SNAPSHOT.jar --guardian.redis.cache=true
+```
+
+[Spring Boot manages the Redis client](https://docs.spring.io/spring-boot/reference/data/nosql.html#data.nosql.redis). The cache is off by default. When enabled, GET /api/shows/{id} looks up the public details DTO under `guardian:v1:show:{id}`. On a miss it reads PostgreSQL and stores JSON for 60 seconds. Committed imports attempt eviction. A concurrent fill or failed eviction can leave old public metadata until expiry. Use a dedicated Redis instance per environment. The cache is disposable and has a 64 MB eviction limit.
+
+Private APIs, episode titles, progress, feeds and access decisions bypass the cache. With Redis unavailable, public details fall back to PostgreSQL. The health endpoint tracks required dependencies, so check optional Redis separately with PING. See the [cache comparison](tests/performance/README.md).
+
 ## Register an account
 
 Send JSON to `POST /api/auth/register` on the backend (port 8080). This endpoint creates a local database record. It does not sign you in or issue tokens. The React sign-up form uses this endpoint.

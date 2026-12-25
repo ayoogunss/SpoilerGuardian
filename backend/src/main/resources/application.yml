@@ -1,4 +1,12 @@
 spring:
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6380
+      connect-timeout: 300ms
+      timeout: 300ms
+      repositories:
+        enabled: false
   jackson:
     deserialization:
       fail-on-unknown-properties: true
@@ -23,6 +31,9 @@ server:
   address: 127.0.0.1
 
 management:
+  health:
+    redis:
+      enabled: false
   endpoints:
     web:
       exposure:

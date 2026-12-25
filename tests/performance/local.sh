@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="$(pg_config --bindir):$PATH"
 case "${1:-}" in
-    browser|socket|race|baseline) ;;
-    *) echo "Usage: bash tests/performance/local.sh browser|socket|race|baseline" >&2; exit 2 ;;
+    browser|socket|cache|uncached|race|baseline) ;;
+    *) echo "Usage: bash tests/performance/local.sh browser|socket|cache|uncached|race|baseline" >&2; exit 2 ;;
 esac
 
 export APP_DB_PASSWORD=$(openssl rand -hex 32)
@@ -27,6 +27,7 @@ cleanup() {
         kill "$server" 2>/dev/null || true
         wait "$server" || true
     fi
+    if [[ -n ${cache_id:-} ]]; then docker rm -fv "$cache_id" >/dev/null; fi
     pg_ctl -D "$work/db" -m fast stop >/dev/null || true
     if [[ -f "$work/db/postmaster.pid" ]]; then return; fi
     python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1])' "$work"
@@ -42,6 +43,12 @@ CREATE ROLE guardian_migrator LOGIN PASSWORD :'migration';
 GRANT USAGE, CREATE ON SCHEMA public TO guardian_migrator;
 CREATE EXTENSION pg_stat_statements;
 SQL
+export GUARDIAN_REDIS_CACHE=false GUARDIAN_REDIS_EVENTS=false
+if [[ $1 == cache ]]; then
+    cache_id=$(docker run -d -p 127.0.0.1::6379 redis:8.12.2-alpine redis-server --save "" --appendonly no)
+    endpoint=$(docker port "$cache_id" 6379/tcp)
+    export SG_CACHE_ID="$cache_id" SPRING_DATA_REDIS_PORT="${endpoint##*:}" GUARDIAN_REDIS_CACHE=true
+fi
 java -jar backend/target/spoilerguardian-0.0.1-SNAPSHOT.jar >"$work/api.log" 2>&1 &
 server=$!
 for attempt in {1..120}; do

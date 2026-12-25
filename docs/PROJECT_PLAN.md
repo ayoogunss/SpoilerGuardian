@@ -4,7 +4,7 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. The student requested the first half only. Resume at 6C after confirmation. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
+Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A and 6B pushed. 6C public caching verified, event distribution in progress. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
 
 ## Day 6 — live communication
 
@@ -12,6 +12,10 @@ Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at 
 - [x] 6B. Deliver post-commit refresh signals for visible posts, replies, hides, edits and reactions. Reconnect and reload the current authorized page. Verify simultaneous clients and inspect actual frames.
 - [ ] 6C. Add Redis for public metadata caching and event distribution. Preserve an uncached comparison. Test outages and duplicate events. Plan ticket routing and shared signing keys before multi-instance testing.
 - [ ] 6D. Add recipient notifications, test recovery, measure delivery to a second viewer, run regression checks and prepare the Day 6 PR.
+
+### Day 6 checkpoint 6C
+
+On 2026-12-25 Maven verify passed 96 tests. On a disposable PostgreSQL 16 cluster the uncached and cache modes counted 10 versus 1 show detail SELECTs for ten identical sequential HTTP reads, including the cold miss. Redis 8.12.2 held only the public DTO with a 60-second TTL. Invalid JSON was repaired, and stopping Redis preserved both the public response and the locked discussion denial. Active transactions bypass caching to keep uncommitted changes private. These are query counts for one show, with no latency or capacity claim.
 
 ### Day 6 checkpoints 6A and 6B
 
