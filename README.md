@@ -4,7 +4,7 @@ A community project for TV and anime fans to discover shows, track episodes and 
 
 ## Development status
 
-Day 5 adds moderated episode threads, replies, reactions and reporting. React and TypeScript connect to a Java 21 Spring Boot API backed by PostgreSQL. Sign in to track individual episodes and unlock discussions. Moderators review each version before publication. Use **Refresh** to see new activity. Live delivery is planned for Day 6.
+Day 6 adds live updates for moderated episode discussions. React and TypeScript connect to a Java 21 Spring Boot API backed by PostgreSQL. Sign in to track individual episodes and unlock discussions. Moderators review each version before publication. Open **Discuss** on an unlocked episode. **Live** indicates an active subscription. **Refresh** remains available during reconnects.
 
 See the [project plan](docs/PROJECT_PLAN.md) and [reproducible discussion baseline](tests/performance/README.md).
 
@@ -37,6 +37,20 @@ The server listens on the loopback interface. Open the links below or use curl i
 | [/actuator/health](http://127.0.0.1:8080/actuator/health) | `{"status":"UP"}` | Check application health without exposing details |
 
 Run `./mvnw test` in backend with the database running and both passwords exported. The tests start Spring Boot on a random port and verify HTTP responses, PostgreSQL privileges and user persistence. Repository tests roll back their rows after each test.
+
+## Optional public show cache
+
+Docker Compose provides Redis 8.12.2 on loopback port 6380. Start the service at the repository root, then run the packaged backend with the same database environment as above.
+
+```bash
+docker compose up -d --wait redis
+docker compose exec redis redis-cli ping
+java -jar backend/target/spoilerguardian-0.0.1-SNAPSHOT.jar --guardian.redis.cache=true
+```
+
+[Spring Boot manages the Redis client](https://docs.spring.io/spring-boot/reference/data/nosql.html#data.nosql.redis). The cache is off by default. When enabled, GET /api/shows/{id} looks up the public details DTO under `guardian:v1:show:{id}`. On a miss it reads PostgreSQL and stores JSON for 60 seconds. Committed imports attempt eviction. A concurrent fill or failed eviction can leave old public metadata until expiry. Use a dedicated Redis instance per environment. The cache is disposable and has a 64 MB eviction limit.
+
+Private APIs, episode titles, progress, feeds and access decisions bypass the cache. With Redis unavailable, public details fall back to PostgreSQL. The health endpoint tracks required dependencies, so check optional Redis separately with PING. See the [cache comparison](tests/performance/README.md).
 
 ## Register an account
 
@@ -199,6 +213,8 @@ The public episode list omits all titles and summaries. Title reveals have no ef
 
 | Route | Behavior |
 | --- | --- |
+| GET /api/discussions/{episodeId}/notifications | Up to ten unread approved replies to your posts, highest reply ID first. Each item contains only parentId, replyId and revision. |
+| PUT /api/discussions/{episodeId}/notifications/{replyId}/{revision}/read | Mark your visible reply alert read. Returns 204 even for stale, foreign or repeated IDs. |
 | POST /api/discussions/{episodeId}/posts | Accept a pending post. Return 202 with only the post ID. |
 | GET /api/discussions/{episodeId}/posts?size=20 | Return a newest-first page of approved posts and nextBefore. |
 
@@ -235,7 +251,7 @@ For visible posts, append `/{postId}/reaction` to the thread's posts URL and PUT
 
 1. Sign in and watch the first regular episode in a show. Select **Discuss**, write a post and submit it for review.
 2. In a separate browser profile, sign in as a moderator who has watched that episode. Select **Discuss → Moderate → Review pending** and approve the post if it is safe. For a first local moderator, register a dedicated account, then use the local administrator connection below with its exact username. Sign in again to update the controls.
-3. Refresh the first thread. Try **Replies**, like a message, or edit your post. The edited version must be reviewed again.
+3. Watch the approved post appear in the first thread. Try **Replies**, like a message, or edit your post. The edited version must be reviewed again.
 
 ```bash
 docker compose exec db psql -U postgres -d spoilerguardian
@@ -265,6 +281,25 @@ erDiagram
     POSTS ||--o{ POST_REACTIONS : receives
     USERS ||--o{ POST_REACTIONS : reacts
 ```
+
+## Live episode updates
+
+Leave an unlocked discussion open in two browser profiles. Approve a submitted post in the moderator profile. The other profile should fetch the new page automatically. Try a reply while the other viewer has **Replies** open. Edits to visible messages, hides and reaction changes also trigger refreshes. New pending text and reports stay out of viewer events. Use **Refresh** to check for new moderation work.
+
+Inside an open episode discussion, **New reply to your post** shows the most recent unread alert by reply ID. **View replies** opens the parent thread, sorted newest first. **Mark as read** dismisses one version and advances to the next alert. The inbox refreshes on opening, reconnect, a change signal or manual refresh. Closed threads have no live badge.
+
+Both notification routes require sequential viewing access. PostgreSQL derives alerts from approved replies and approved parents, excluding self-replies. A root post has one immutable author, so the read receipt needs only the reply and revision. A newly approved revision gets a fresh alert. Editing or hiding either post removes it from the visible inbox until both qualify again. This design covers existing approved replies, including those before migration 12. Redis never stores read receipts or notification bodies.
+
+1. The browser sends a bearer-authenticated `POST /api/discussions/{episodeId}/live` without a body. The server checks sequential viewing access and returns a non-cacheable JSON object containing a single-use ticket valid for 15 seconds. Missing authentication returns 401, locked access 403 and unknown episodes 404.
+2. Open a same-origin WebSocket at `/ws/discussions`. Vite forwards the upgrade to Spring Boot. Send only the ticket UUID as the first text frame within five seconds. Each connection subscribes to one episode. The URL carries no credential.
+3. On `ready` and `changed:<event UUID>`, React fetches the active page through the authorized REST route. Only a committed change can schedule a refresh. Bursts can share one refresh. The server checks session status and viewing history before delivery and at idle heartbeats (`ping`, about every 25 seconds).
+4. An invalid ticket or revoked access closes the socket with 1008. Access-token expiry closes it with 4001. React retries with a fresh ticket and increasing delays, stops on denied ticket requests and reloads the current page after reconnect. Closing the discussion cancels retries.
+
+Set `GUARDIAN_REDIS_EVENTS=true` on each server to enable optional [Redis Pub/Sub](https://redis.io/docs/latest/develop/pubsub/) independently of the show cache. Use a dedicated Redis instance per environment. After commit, local sockets queue a refresh first. The relay publishes only the episode number and a random event UUID to `guardian:v1:discussions`. Each server ignores its last 4,096 event IDs, including its own echoes. Recipients still pass the local access check. Discussion text only comes from authorized API reads.
+
+Pub/Sub can lose events during outages. Local updates continue, but a remote tab can stay stale until a refresh, another event or a socket reconnect. Redis recovery restores future delivery without replaying missed events. This channel is unsuitable for durable notifications.
+
+The [Spring Boot WebSocket starter](https://docs.spring.io/spring-boot/reference/messaging/websockets.html) uses the project's managed dependency versions. Each server holds its own signing key, tickets and connections. Pin login, API calls and WebSocket upgrade to the same server in local tests. Before load-balanced deployment, configure shared signing keys and either sticky ticket routing or a shared atomic ticket store. A deployed proxy must forward WebSocket upgrades and preserve the browser origin over HTTPS/WSS. See [local socket and browser checks](tests/performance/README.md).
 
 ## TV catalog
 
@@ -362,7 +397,7 @@ Maven should report Java 21. The final command requires a running Docker engine.
 
 ## Architecture
 
-A Java 21 Spring Boot API serves a React and TypeScript client. PostgreSQL stores viewing history and discussions. Flyway manages schema changes. Redis and WebSockets will follow once access controls are tested.
+A Java 21 Spring Boot API serves a React and TypeScript client. PostgreSQL stores viewing history and discussions. Flyway manages schema changes. Spring WebSockets signal changes to clients connected to this instance. Optional Redis caches public show details and relays change signals between instances.
 
 The key design challenge is watching out of order. Watching episode 5 alone leaves both 4 and 5 protected until the earlier regular episodes are watched. Feeds check viewing history on each request. Future notifications and live updates must use the same checks.
 

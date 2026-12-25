@@ -9,6 +9,7 @@ export default defineConfig({
     // Windows-mounted WSL workspaces can miss native file change events.
     watch: import.meta.url.startsWith("file:///mnt/c/") ? { usePolling: true, interval: 500 } : undefined,
     proxy: {
+      '/ws/discussions': { target: 'ws://127.0.0.1:8080', ws: true },
       '^/api/auth/(register|login|me|refresh|logout)$': 'http://127.0.0.1:8080',
       '^/api/shows(?:/|[?]|$)': 'http://127.0.0.1:8080',
       '^/api/watchlist(?:/|[?]|$)': 'http://127.0.0.1:8080',

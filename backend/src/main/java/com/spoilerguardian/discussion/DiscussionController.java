@@ -1,7 +1,9 @@
 package com.spoilerguardian.discussion;
 
+import java.util.List;
 import java.util.UUID;
 
+import com.spoilerguardian.auth.LiveAccess;
 import com.spoilerguardian.spoiler.SpoilerService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -33,11 +35,37 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestController
-@RequestMapping("/api/discussions/{episodeId}/posts")
+@RequestMapping("/api/discussions/{episodeId}")
 class DiscussionController {
     private final DiscussionService discussions;
 
-    DiscussionController(DiscussionService discussions) { this.discussions = discussions; }
+    private final LiveAccess live;
+
+    DiscussionController(DiscussionService discussions, LiveAccess live) {
+        this.discussions = discussions;
+        this.live = live;
+    }
+
+    @GetMapping("/notifications")
+    ResponseEntity<List<DiscussionService.Notification>> notifications(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable @Min(1) long episodeId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(discussions.unread(userId(jwt), episodeId));
+    }
+
+    @PutMapping("/notifications/{replyId}/{revision}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void markRead(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long episodeId,
+                  @PathVariable @Min(1) long replyId, @PathVariable @Min(1) int revision) {
+        discussions.markRead(userId(jwt), episodeId, replyId, revision);
+    }
+
+    record Subscription(UUID ticket) {}
+
+    @PostMapping("/live")
+    ResponseEntity<Subscription> subscribe(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long episodeId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Subscription(live.issue(jwt, episodeId)));
+    }
 
     record Submission(@NotNull UUID requestId, @Min(1) Long parentId, @NotBlank @Size(max = 4000) String body) {}
     record Edit(@NotNull @Min(1) Integer expectedRevision, @NotBlank @Size(max = 4000) String body) {}
@@ -45,14 +73,14 @@ class DiscussionController {
                   @Size(max = 1000) String details) {}
     record Reaction(@NotNull @Pattern(regexp = "LIKE|LOVE|LAUGH|THOUGHTFUL") String reaction) {}
 
-    @PostMapping
+    @PostMapping("/posts")
     ResponseEntity<DiscussionService.Receipt> submit(@AuthenticationPrincipal Jwt jwt,
             @PathVariable @Min(1) long episodeId, @Valid @RequestBody Submission post) {
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(discussions.submit(
                 userId(jwt), episodeId, post.requestId(), post.body(), post.parentId()));
     }
 
-    @PutMapping("/{postId}")
+    @PutMapping("/posts/{postId}")
     ResponseEntity<DiscussionService.Revision> edit(@AuthenticationPrincipal Jwt jwt,
             @PathVariable @Min(1) long episodeId, @PathVariable @Min(1) long postId,
             @Valid @RequestBody Edit edit) {
@@ -60,7 +88,7 @@ class DiscussionController {
                 userId(jwt), episodeId, postId, edit.expectedRevision(), edit.body()));
     }
 
-    @PostMapping("/{postId}/report")
+    @PostMapping("/posts/{postId}/report")
     ResponseEntity<Void> report(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long episodeId,
             @PathVariable @Min(1) long postId,
             @Valid @RequestBody Report report) {
@@ -68,7 +96,7 @@ class DiscussionController {
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
     }
 
-    @PutMapping("/{postId}/reaction")
+    @PutMapping("/posts/{postId}/reaction")
     ResponseEntity<Void> react(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long episodeId,
             @PathVariable @Min(1) long postId,
             @Valid @RequestBody Reaction reaction) {
@@ -76,14 +104,14 @@ class DiscussionController {
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
-    @DeleteMapping("/{postId}/reaction")
+    @DeleteMapping("/posts/{postId}/reaction")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unreact(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long episodeId,
             @PathVariable @Min(1) long postId) {
         discussions.removeReaction(userId(jwt), episodeId, postId);
     }
 
-    @GetMapping
+    @GetMapping("/posts")
     ResponseEntity<DiscussionService.Feed> feed(@AuthenticationPrincipal Jwt jwt,
             @PathVariable @Min(1) long episodeId, @RequestParam(required = false) @Min(1) Long before,
             @RequestParam(required = false) @Min(1) Long parentId,

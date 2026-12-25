@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.spoilerguardian.spoiler.SpoilerService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -15,7 +16,10 @@ class DiscussionService {
     private final DiscussionRepository repository;
     private final SpoilerService spoilers;
 
-    DiscussionService(DiscussionRepository repository, SpoilerService spoilers) {
+    private final ApplicationEventPublisher events;
+
+    DiscussionService(DiscussionRepository repository, SpoilerService spoilers, ApplicationEventPublisher events) {
+        this.events = events;
         this.repository = repository;
         this.spoilers = spoilers;
     }
@@ -51,7 +55,9 @@ class DiscussionService {
         var current = lockCurrent(postId, episodeId);
         if (current.authorId() != viewer) throw new NotOwner();
         if (current.revision() != expected) throw new RequestConflict();
+        boolean wasVisible = repository.visibleInEpisode(postId, episodeId, false);
         repository.append(postId, expected + 1, body);
+        if (wasVisible) events.publishEvent(new DiscussionChanged(episodeId));
         return new Revision(postId, expected + 1);
     }
 
@@ -84,7 +90,11 @@ class DiscussionService {
         var current = lockCurrent(postId, episode);
         if (current.authorId() == reviewer) throw new AccessDeniedException("Independent review required");
         if (current.revision() != revision) throw new RequestConflict();
-        if (!repository.review(reviewer, postId, revision, decision)) throw new RequestConflict();
+        boolean inserted = repository.review(reviewer, postId, revision, decision);
+        if (!inserted && !repository.sameReview(reviewer, postId, revision, decision)) throw new RequestConflict();
+        if (inserted && decision.equals("EPISODE_ONLY") && repository.visibleInEpisode(postId, episode, false)) {
+            events.publishEvent(new DiscussionChanged(episode));
+        }
         return new Revision(postId, revision);
     }
 
@@ -106,6 +116,7 @@ class DiscussionService {
         if (current.authorId() == moderator) throw new AccessDeniedException("Independent review required");
         if (current.revision() != revision || !repository.visibleInEpisode(post, episode, false)
                 || !repository.resolve(report, post, revision, moderator, decision)) throw new RequestConflict();
+        if (decision.equals("HIDE")) events.publishEvent(new DiscussionChanged(episode));
     }
 
     private int lockVisible(long viewer, long episode, long post) {
@@ -124,13 +135,13 @@ class DiscussionService {
     @Transactional
     public void react(long viewer, long episodeId, long postId, String reaction) {
         lockVisible(viewer, episodeId, postId);
-        repository.react(postId, viewer, reaction);
+        if (repository.react(postId, viewer, reaction)) events.publishEvent(new DiscussionChanged(episodeId));
     }
 
     @Transactional
     public void removeReaction(long viewer, long episodeId, long postId) {
         lockVisible(viewer, episodeId, postId);
-        repository.removeReaction(postId, viewer);
+        if (repository.removeReaction(postId, viewer)) events.publishEvent(new DiscussionChanged(episodeId));
     }
 
     enum Sort { NEWEST, OLDEST }
@@ -144,5 +155,19 @@ class DiscussionService {
         var rows = repository.visible(viewer, episodeId, parent, cursor, size + 1, oldest);
         if (rows.size() <= size) return new Feed(rows, null);
         return new Feed(rows.subList(0, size), rows.get(size - 1).id());
+    }
+
+    record Notification(long parentId, long replyId, int revision) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Notification> unread(long viewer, long episode) {
+        spoilers.requireWatched(viewer, episode);
+        return repository.unread(viewer, episode);
+    }
+
+    @Transactional
+    public void markRead(long viewer, long episode, long reply, int revision) {
+        spoilers.requireWatched(viewer, episode);
+        repository.markRead(viewer, episode, reply, revision);
     }
 }

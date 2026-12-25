@@ -6,14 +6,14 @@ Read README.md and docs/PROJECT_PLAN.md first. The plan tracks the current check
 
 - Work one agreed checkpoint at a time. Wait for the student's confirmation before advancing phases. Give them a chance to implement important logic.
 - Explain file changes and trade-offs in plain language. Run relevant tests before marking work complete. Report failures, open issues, interview takeaways, a suggested commit and the next step.
-- Ask before pushing, incurring cloud costs or making destructive changes. Never commit credentials, private keys or tokens. Use placeholders in .env.example.
+- The student authorized frequent commits and pushes of verified milestones to the current feature branch. Ask before incurring cloud costs or making destructive changes. Never commit credentials, private keys or tokens. Use placeholders in .env.example.
 - Verify local tools and official compatibility guidance before pinning stable dependencies. Avoid extra infrastructure without a demonstrated need.
 
 ## Git workflow
 
 - Start each day's feature on its own descriptive branch from up-to-date `main`. Check the current branch before editing and resume an existing feature branch when appropriate.
 - Make focused commits. Review the diff and run relevant tests before opening a pull request into `main`. Include the purpose, changes and verification results in the pull request.
-- Let the student participate in publishing the branch, reviewing the pull request and merging it. Get approval before pushing, opening a pull request or merging. Start the next feature from the merged `main`.
+- Push focused, verified milestones as they are completed. Get separate approval before opening a pull request or merging. Start the next feature from the merged `main`.
 
 ## Engineering conventions
 

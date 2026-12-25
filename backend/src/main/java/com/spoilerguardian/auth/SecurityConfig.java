@@ -38,6 +38,9 @@ class SecurityConfig {
                 .authorizeHttpRequests(routes -> routes
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/about", "/actuator/health").permitAll()
+                        // The upgrade alone grants no subscription. The first frame redeems a one-use ticket.
+                        .requestMatchers(HttpMethod.GET, "/ws/discussions").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/discussions/{episodeId}/live").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/shows", "/api/shows/{id}",
                                 "/api/shows/{id}/seasons", "/api/shows/{id}/seasons/{number}/episodes").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
@@ -52,6 +55,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/spoilers/episodes/{id}",
                                 "/api/spoilers/episodes/{id}/access").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/spoilers/episodes/{id}/reveal").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/discussions/{episodeId}/notifications").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/discussions/{episodeId}/notifications/{replyId}/{revision}/read")
+                            .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/discussions/{episodeId}/posts").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/discussions/{episodeId}/posts").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/discussions/{episodeId}/posts/{postId}").authenticated()
