@@ -1,5 +1,6 @@
 package com.spoilerguardian.discussion;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.spoilerguardian.auth.LiveAccess;
@@ -43,6 +44,20 @@ class DiscussionController {
     DiscussionController(DiscussionService discussions, LiveAccess live) {
         this.discussions = discussions;
         this.live = live;
+    }
+
+    @GetMapping("/notifications")
+    ResponseEntity<List<DiscussionService.Notification>> notifications(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable @Min(1) long episodeId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(discussions.unread(userId(jwt), episodeId));
+    }
+
+    @PutMapping("/notifications/{replyId}/{revision}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void markRead(@AuthenticationPrincipal Jwt jwt, @PathVariable @Min(1) long episodeId,
+                  @PathVariable @Min(1) long replyId, @PathVariable @Min(1) int revision) {
+        discussions.markRead(userId(jwt), episodeId, replyId, revision);
     }
 
     record Subscription(UUID ticket) {}

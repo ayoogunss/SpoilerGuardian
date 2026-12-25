@@ -55,6 +55,9 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/spoilers/episodes/{id}",
                                 "/api/spoilers/episodes/{id}/access").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/spoilers/episodes/{id}/reveal").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/discussions/{episodeId}/notifications").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/discussions/{episodeId}/notifications/{replyId}/{revision}/read")
+                            .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/discussions/{episodeId}/posts").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/discussions/{episodeId}/posts").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/discussions/{episodeId}/posts/{postId}").authenticated()

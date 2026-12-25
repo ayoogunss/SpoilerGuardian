@@ -300,4 +300,74 @@ class DiscussionHttpTests {
                 .content(body)).andExpect(status().isNoContent());
         assertThat(feed(other, "")).doesNotContain("reported marker");
     }
+
+    private String inbox() { return "/api/discussions/" + first + "/notifications"; }
+
+    private void unread(String viewer, String expected) throws Exception {
+        String body = mvc.perform(get(inbox()).header("Authorization", viewer))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(expected, body, true);
+    }
+
+    private long reply(long root, String token) throws Exception {
+        String body = mvc.perform(post(path(first)).header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("parentId", root, "requestId", UUID.randomUUID(),
+                                "body", "private marker"))))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+        return json.readTree(body).get("id").asLong();
+    }
+
+    @Test
+    void onlyRootAuthorCanSeeAndAcknowledgeApprovedReplies() throws Exception {
+        long root = submit(author, UUID.randomUUID(), "root");
+        review(root, 1, "EPISODE_ONLY");
+        review(reply(root, author), 1, "EPISODE_ONLY");
+        long reply = reply(root, other);
+        unread(author, "[]");
+        review(reply, 1, "EPISODE_ONLY");
+        String read = inbox() + "/" + reply + "/1/read";
+        unread(other, "[]");
+        unread(moderator, "[]");
+        mvc.perform(put(read).header("Authorization", other)).andExpect(status().isNoContent());
+        unread(author, json.writeValueAsString(java.util.List.of(Map.of(
+                "parentId", root, "replyId", reply, "revision", 1))));
+        for (int i = 0; i < 2; i++)
+            mvc.perform(put(read).header("Authorization", author)).andExpect(status().isNoContent());
+        unread(author, "[]");
+    }
+
+    @Test
+    void lostProgressBlocksNotificationReadsAndWrites() throws Exception {
+        mvc.perform(get(inbox())).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/progress/episodes/" + first).header("Authorization", author))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(inbox()).header("Authorization", author))
+                .andExpect(status().isForbidden()).andExpect(content().string(""));
+        mvc.perform(put(inbox() + "/1/1/read").header("Authorization", author))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void notificationsFollowCurrentReplyAndParentApproval() throws Exception {
+        long root = submit(author, UUID.randomUUID(), "root");
+        review(root, 1, "EPISODE_ONLY");
+        long reply = reply(root, other);
+        review(reply, 1, "EPISODE_ONLY");
+        for (long id : new long[]{reply, root}) {
+            mvc.perform(put(path(first) + "/" + id).header("Authorization", id == root ? author : other)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("expectedRevision", 1, "body", "new marker"))))
+                    .andExpect(status().isOk());
+            unread(author, "[]");
+            if (id == reply) {
+                review(reply, 2, "EPISODE_ONLY");
+                mvc.perform(put(inbox() + "/" + reply + "/1/read").header("Authorization", author))
+                        .andExpect(status().isNoContent());
+                unread(author, json.writeValueAsString(java.util.List.of(Map.of(
+                        "parentId", root, "replyId", reply, "revision", 2))));
+            }
+        }
+    }
 }

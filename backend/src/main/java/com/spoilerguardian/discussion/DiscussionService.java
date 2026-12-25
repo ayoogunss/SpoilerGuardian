@@ -156,4 +156,18 @@ class DiscussionService {
         if (rows.size() <= size) return new Feed(rows, null);
         return new Feed(rows.subList(0, size), rows.get(size - 1).id());
     }
+
+    record Notification(long parentId, long replyId, int revision) {}
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Notification> unread(long viewer, long episode) {
+        spoilers.requireWatched(viewer, episode);
+        return repository.unread(viewer, episode);
+    }
+
+    @Transactional
+    public void markRead(long viewer, long episode, long reply, int revision) {
+        spoilers.requireWatched(viewer, episode);
+        repository.markRead(viewer, episode, reply, revision);
+    }
 }

@@ -153,4 +153,24 @@ class DiscussionRepository {
     boolean removeReaction(long postId, long userId) {
         return jdbc.update("DELETE FROM post_reactions WHERE post_id=? AND user_id=?", postId, userId) == 1;
     }
+
+    List<DiscussionService.Notification> unread(long viewer, long episode) {
+        return jdbc.query("""
+                SELECT parent_id, reply_id, revision FROM reply_notifications n
+                WHERE recipient_id=? AND episode_id=? AND NOT EXISTS (
+                    SELECT 1 FROM notification_reads r WHERE r.reply_id=n.reply_id AND r.revision=n.revision)
+                ORDER BY reply_id DESC LIMIT 10
+                """, (rs, row) -> new DiscussionService.Notification(
+                    rs.getLong(1), rs.getLong(2), rs.getInt(3)), viewer, episode);
+    }
+
+    void markRead(long viewer, long episode, long reply, int revision) {
+        // Do not disclose whether someone else's notification exists.
+        jdbc.update("""
+                INSERT INTO notification_reads(reply_id, revision)
+                SELECT reply_id, revision FROM reply_notifications
+                WHERE recipient_id=? AND episode_id=? AND reply_id=? AND revision=?
+                ON CONFLICT DO NOTHING
+                """, viewer, episode, reply, revision);
+    }
 }

@@ -4,7 +4,7 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A through 6C verified. Resume at 6D after student confirmation. Ask separately before opening or merging the PR. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
+Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A through 6C verified. 6D notification API verified. Browser and delivery checks pending. Ask separately before opening or merging the PR. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
 
 ## Day 6 — live communication
 
@@ -12,6 +12,10 @@ Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at 
 - [x] 6B. Deliver post-commit refresh signals for visible posts, replies, hides, edits and reactions. Reconnect and reload the current authorized page. Verify simultaneous clients and inspect actual frames.
 - [x] 6C. Add Redis for public metadata caching and event distribution. Preserve an uncached comparison. Test outages and duplicate events. Plan ticket routing and shared signing keys before multi-instance testing.
 - [ ] 6D. Add recipient notifications, test recovery, measure delivery to a second viewer, run regression checks and prepare the Day 6 PR.
+
+### Day 6 checkpoint 6D
+
+Migration 12 derives unread alerts from visible replies and parents. The immutable parent author is the single recipient. A revision-specific PostgreSQL read receipt survives Redis outages. Self-replies are excluded. Both routes require sequential access. All 13 discussion integration tests passed, including exact response shapes, foreign acknowledgements, lost access and edits.
 
 ### Day 6 checkpoint 6C
 
