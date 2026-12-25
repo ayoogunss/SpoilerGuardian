@@ -4,7 +4,13 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 5 merged in [PR #4](https://github.com/ayoogunss/SpoilerGuardian/pull/4) at `c1f7f64`. Day 6 started from that commit on local `real-time-communication`. 6A through 6D verified on the pushed feature branch. Ready for PR review. Ask separately before opening or merging the PR. Preserve the SWE measurement checkpoint immediately after Day 6 and before classification.
+Day 6 merged in [PR #5](https://github.com/ayoogunss/SpoilerGuardian/pull/5) at `fdf142c`. The active branch is `benchmark-performances`. Finish the SWE measurement checkpoint before classification. Ask separately before opening and merging a PR.
+
+### Benchmark progress
+
+- [x] Reproduce the single-reader baseline at `fdf142c`. On 2026-12-25 the 100 deep-page requests had p50/p95/p99 of 5.421/7.470/7.751 ms with three SELECTs each. All ten denied requests returned empty 403 responses without running a feed query. See [samples and SQL plan](../tests/performance/day6-baseline.txt).
+- [ ] Run authenticated k6 trials and compare public metadata caching.
+- [ ] Audit disclosure checks and prepare interview evidence.
 
 ## Day 6 — live communication
 
