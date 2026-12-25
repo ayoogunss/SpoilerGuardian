@@ -1,0 +1,65 @@
+waiting for server to start.... done
+server started
+PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
+Allowed SELECT counts
+100|SELECT EXISTS (SELECT 1 FROM auth_sessions
+100|SELECT e.id, s.season_number, e.episode_number, e.aired_on, e.episode_type,
+100|SELECT p.id,u.username,p.body,p.created_at,p.revision,p.author_id=$1,
+Denied SELECT counts
+10|SELECT EXISTS (SELECT 1 FROM auth_sessions
+10|SELECT e.id, s.season_number, e.episode_number, e.aired_on, e.episode_type,
+ms in request order [7.751, 7.417, 7.565, 6.699, 6.053, 5.59, 6.551, 6.061, 5.89, 7.104, 6.08, 9.781, 6.349, 6.528, 6.793, 6.191, 6.438, 5.321, 5.249, 6.354, 6.398, 4.664, 4.887, 4.904, 7.191, 5.137, 5.548, 5.276, 4.781, 5.309, 5.633, 4.658, 4.79, 5.089, 4.918, 4.815, 5.66, 5.035, 5.512, 5.306, 5.224, 6.267, 6.012, 7.718, 6.918, 6.193, 6.62, 5.67, 6.653, 5.725, 4.922, 5.481, 5.337, 4.779, 5.097, 5.725, 5.598, 4.979, 4.56, 5.179, 4.775, 5.097, 5.121, 7.656, 5.476, 5.144, 5.119, 5.178, 4.77, 7.358, 6.022, 6.261, 5.799, 6.352, 5.033, 4.713, 4.84, 5.712, 5.444, 5.281, 5.158, 7.47, 5.156, 5.959, 4.807, 4.49, 4.43, 5.091, 4.781, 4.533, 4.155, 4.535, 4.564, 4.534, 5.196, 5.421, 5.608, 5.458, 6.082, 5.117]
+nearest rank p50/p95/p99 ms 5.421 7.47 7.751
+SELECT p.id,u.username,p.body,p.created_at,p.revision,p.author_id=$1,
+       (SELECT count(*) FROM post_reactions WHERE post_id=p.id),
+       (SELECT reaction FROM post_reactions WHERE post_id=p.id AND user_id=$2)
+FROM approved_posts p JOIN users u ON u.id=p.author_id
+WHERE p.episode_id=$3 AND p.parent_id IS NULL AND p.id<$4 ORDER BY p.id DESC LIMIT $5
+Limit  (cost=0.85..182.44 rows=21 width=81) (actual time=0.487..0.536 rows=21 loops=1)
+  Buffers: shared hit=136
+  ->  Nested Loop  (cost=0.85..25933.68 rows=2999 width=81) (actual time=0.486..0.534 rows=21 loops=1)
+        Join Filter: (u.id = p.author_id)
+        Buffers: shared hit=136
+        ->  Nested Loop Anti Join  (cost=0.85..25734.71 rows=2999 width=41) (actual time=0.476..0.507 rows=21 loops=1)
+              Join Filter: ((f.post_id = p.id) AND (f.revision = post_revisions.revision))
+              Buffers: shared hit=135
+              ->  Nested Loop  (cost=0.85..25682.21 rows=2999 width=41) (actual time=0.464..0.492 rows=21 loops=1)
+                    Join Filter: (v.revision = post_revisions.revision)
+                    Buffers: shared hit=135
+                    ->  Merge Join  (cost=0.57..715.53 rows=2999 width=28) (actual time=0.450..0.460 rows=21 loops=1)
+                          Merge Cond: (p.id = v.post_id)
+                          Buffers: shared hit=72
+                          ->  Index Scan Backward using posts_pkey on posts p  (cost=0.29..215.27 rows=4999 width=24) (actual time=0.017..0.020 rows=33 loops=1)
+                                Index Cond: (id < '5000'::bigint)
+                                Filter: ((parent_id IS NULL) AND (episode_id = '6'::bigint))
+                                Buffers: shared hit=3
+                          ->  Index Scan Backward using post_reviews_pkey on post_reviews v  (cost=0.28..442.78 rows=6000 width=12) (actual time=0.006..0.347 rows=3021 loops=1)
+                                Filter: (decision = 'EPISODE_ONLY'::text)
+                                Rows Removed by Filter: 1006
+                                Buffers: shared hit=69
+                    ->  Limit  (cost=0.29..8.30 rows=1 width=17) (actual time=0.001..0.001 rows=1 loops=21)
+                          Buffers: shared hit=63
+                          ->  Index Scan Backward using post_revisions_pkey on post_revisions  (cost=0.29..8.30 rows=1 width=17) (actual time=0.001..0.001 rows=1 loops=21)
+                                Index Cond: (post_id = p.id)
+                                Buffers: shared hit=63
+              ->  Materialize  (cost=0.00..0.02 rows=1 width=12) (actual time=0.001..0.001 rows=0 loops=21)
+                    ->  Nested Loop  (cost=0.00..0.01 rows=1 width=12) (actual time=0.002..0.002 rows=0 loops=1)
+                          Join Filter: (f.id = d.report_id)
+                          ->  Seq Scan on post_reports f  (cost=0.00..0.00 rows=1 width=20) (actual time=0.002..0.002 rows=0 loops=1)
+                          ->  Seq Scan on report_decisions d  (cost=0.00..0.00 rows=1 width=8) (never executed)
+                                Filter: (decision = 'HIDE'::text)
+        ->  Materialize  (cost=0.00..1.06 rows=4 width=15) (actual time=0.000..0.000 rows=1 loops=21)
+              Buffers: shared hit=1
+              ->  Seq Scan on users u  (cost=0.00..1.04 rows=4 width=15) (actual time=0.002..0.002 rows=1 loops=1)
+                    Buffers: shared hit=1
+        SubPlan 1
+          ->  Aggregate  (cost=0.00..0.01 rows=1 width=8) (actual time=0.000..0.000 rows=1 loops=21)
+                ->  Seq Scan on post_reactions  (cost=0.00..0.00 rows=1 width=0) (actual time=0.000..0.000 rows=0 loops=21)
+                      Filter: (post_id = p.id)
+        SubPlan 2
+          ->  Seq Scan on post_reactions post_reactions_1  (cost=0.00..0.00 rows=1 width=32) (actual time=0.000..0.000 rows=0 loops=21)
+                Filter: ((post_id = p.id) AND (user_id = '2'::bigint))
+Planning:
+  Buffers: shared hit=596
+Planning Time: 1.381 ms
+Execution Time: 0.734 ms

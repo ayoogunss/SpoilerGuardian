@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="$(pg_config --bindir):$PATH"
 case "${1:-}" in
-    browser|socket|relay|cache|uncached|race|baseline) ;;
-    *) echo "Usage: bash tests/performance/local.sh browser|socket|relay|cache|uncached|race|baseline" >&2; exit 2 ;;
+    browser|socket|relay|cache|uncached|race|baseline|feed|public|cached) ;;
+    *) echo "Usage: bash tests/performance/local.sh browser|socket|relay|cache|uncached|race|baseline|feed|public|cached" >&2; exit 2 ;;
 esac
 
 export APP_DB_PASSWORD=$(openssl rand -hex 32)
@@ -49,7 +49,7 @@ GRANT USAGE, CREATE ON SCHEMA public TO guardian_migrator;
 CREATE EXTENSION pg_stat_statements;
 SQL
 export GUARDIAN_REDIS_CACHE=false GUARDIAN_REDIS_EVENTS=false
-if [[ $1 == cache || $1 == relay ]]; then
+if [[ $1 == cache || $1 == cached || $1 == relay ]]; then
     # An automatically assigned Docker port can change after a restart.
     redis_port=$(python3 - <<'PYPORT'
 import socket

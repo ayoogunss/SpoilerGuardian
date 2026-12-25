@@ -56,3 +56,21 @@ Milliseconds in run order after three warmups
 35.8 162.7 91.2 219.4 147.4 74.6 195.5 123.6 53.2 182.8
 108.3 32.7 171.4 82 216.8 144.8 70.9 197.1 128.4 47.5
 ```
+
+## Local k6 workloads
+
+Use [Grafana k6 v2.4.0](https://github.com/grafana/k6/releases/tag/v2.4.0) on PATH. Build the application with Maven verify first. Run one command at a time from the repository root. The cached run also needs Docker. All three create the same 10,000-post dataset as baseline. The performance input file with temporary session tokens lives inside the private cluster directory and is deleted during cleanup. Keep only the JSON summary lines.
+
+```bash
+k6 version
+bash tests/performance/local.sh feed
+bash tests/performance/local.sh public
+bash tests/performance/local.sh cached
+```
+
+- **feed** adds 500 distinct synthetic accounts and acquires 500 real access tokens before timing. Every tenth viewer lacks episode 5. Steps use 50 and 200 VUs for 10 seconds each, then 500 for three 20-second trials. Each VU requests the same deep page as baseline. The script checks all 20 IDs, bodies and the next cursor, or an empty 403 for locked viewers. The public cache and Redis event relay are off.
+- **public** and **cached** each call GET /api/shows/1 with 100 VUs for a 10-second warmup followed by three 15-second trials. Only cached enables the Redis public cache. Each trial counts show SELECTs via pg_stat_statements. The server and cache stay warm within a variant. A new application and database start for the other variant. Expect one hot key, no cold catalog distribution.
+- Each step starts a fresh k6 process using [constant virtual users](https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-vus/) with a 250 ms pause after each response. A VU runs one request at a time. The started count measures participating clients, including time spent waiting between requests. Zero WebSockets run during these HTTP tests.
+- Divide valid 200 reads by wall seconds measured around the whole k6 subprocess, including startup and final drain. Count expected 403s separately. The custom trend uses k6 HTTP duration for valid 200s only, excluding connection setup, think time and local body validation. Unexpected statuses, wrong responses or protected content fail the run. Repeated trials use the same accounts. Each fresh process includes connection ramp-up and the final iteration can finish after the nominal duration. Compare medians of trial p95s, reporting all three values. These short local tests do not establish production capacity.
+
+The `cache` mode also runs a Node 24 marker audit before corrupting the public key. It submits 33 replies with immediate programmatic review, discards three warmups, checks delivery IDs and inspects the private and public response paths. See [results and limitations](../../docs/BENCHMARKS.md).

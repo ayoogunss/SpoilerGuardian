@@ -40,7 +40,7 @@ function connect(value, target = host) {
   }
   socket.onclose = event => closed.resolve(event.code)
   clients.push(socket)
-  return { frames, ready: ready.promise, closed: closed.promise }
+  return { socket, frames, ready: ready.promise, closed: closed.promise }
 }
 
 async function denied(value) {
@@ -131,6 +131,98 @@ async function measureReplies(peer, recipient, remote) {
   console.log('Approval through peer inbox GET, ms', { p50: samples[14], p95: samples[28], max: samples[29] })
 }
 
+// Single-server delivery with immediate scripted review, plus cross-channel checks.
+async function audit() {
+  const posts = path + '/posts'
+  const inbox = path + '/notifications'
+  const feed = token => request(token, posts, 200, undefined, 'GET')
+  const alerts = token => request(token, inbox, 200, undefined, 'GET')
+  const frames = client => client.frames.filter(f => f !== 'ping' && f !== 'ready')
+  const subscribe = async (token, episode = 6) => {
+    const client = connect(await ticket(token, episode))
+    await client.ready
+    return client
+  }
+  const checks = []
+  async function scenario(name, test) {
+    await test()
+    checks.push(name)
+  }
+
+  const viewer = await subscribe(reader)
+  const unrelated = await subscribe(reader, 4)
+  const submit = (body, parentId) => request(author, posts, 202, { body, parentId, requestId: randomUUID() })
+  const root = await request(reader, posts, 202, { body: 'rootMarker', requestId: randomUUID() })
+  await scenario('pending REST', async () => assert.deepEqual((await feed(author)).items, []))
+  await approve(root.id)
+  while (frames(viewer).length < 1) await delay(2)
+  assert.equal((await feed(author)).items[0].body, 'rootMarker')
+  const times = []
+  const changes = []
+  let last
+  for (let i = 0; i < 33; i++) {
+    await delay((73 * i) % 200)
+    const signal = Promise.withResolvers()
+    const socket = viewer.socket
+    const onFrame = event => {
+      if (!event.data.startsWith('changed:')) return
+      socket.removeEventListener('message', onFrame)
+      signal.resolve({ id: event.data, at: performance.now() })
+    }
+    socket.addEventListener('message', onFrame)
+    const start = performance.now()
+    last = await submit('replyMarker' + i, root.id)
+    await approve(last.id)
+    const frame = await signal.promise
+    changes.push(frame.id)
+    if (i >= 3) times.push(Number((frame.at - start).toFixed(1)))
+  }
+  await delay(450)
+  assert.equal(new Set(changes).size, 33)
+  assert.deepEqual(frames(viewer).slice(1), changes)
+  console.log('Submit through second viewer signal (ms)', JSON.stringify(times))
+  await scenario('locked REST', async () => assert.equal(await request(locked, posts, 403, undefined, 'GET'), null))
+  await scenario('locked socket ticket', async () => assert.equal(await request(locked, path + '/live', 403), null))
+  await scenario('other episode socket', async () => assert.deepEqual(frames(unrelated), []))
+  await scenario('reference-only socket', async () => {
+    assert(viewer.frames.every(f => /^(ready|ping|changed:[0-9a-f-]{36})$/.test(f)))
+  })
+  await scenario('recipient notification', async () => {
+    const items = await alerts(reader)
+    assert.equal(items.length, 10)
+    assert.deepEqual(items[0], { parentId: root.id, replyId: last.id, revision: 1 })
+    assert(!JSON.stringify(items).includes('Marker'))
+  })
+  await scenario('foreign notifications', async () => assert.deepEqual(await alerts(author), []))
+  await scenario('locked notifications', async () => assert.equal(await request(locked, inbox, 403, undefined, 'GET'), null))
+  const replies = async () => (await request(reader, posts + '?parentId=' + root.id, 200, undefined, 'GET')).items
+  assert.equal((await replies())[0].body, 'replyMarker32')
+  await request(author, posts + '/' + last.id, 200, { expectedRevision: 1, body: 'futureMarker' }, 'PUT')
+  await scenario('pending edit REST', async () => {
+    const items = await replies()
+    assert(!items.some(p => p.id === last.id))
+    assert(!JSON.stringify(items).includes('futureMarker'))
+  })
+  await scenario('pending edit notification', async () => {
+    assert(!(await alerts(reader)).some(item => item.replyId === last.id))
+  })
+  await scenario('catalog search', async () => {
+    const page = await request(null, 'shows?query=Marker', 200, undefined, 'GET')
+    assert.deepEqual(page.items, [])
+    assert(!JSON.stringify(page).includes('Marker'))
+  })
+  await scenario('public cache', async () => {
+    const redis = (...args) => execFileSync('docker', ['exec', process.env.SG_CACHE_ID, 'redis-cli', '--raw', ...args],
+      { encoding: 'utf8' }).trim()
+    const show = await request(null, 'shows/1', 200, undefined, 'GET')
+    assert.equal(redis('KEYS', '*'), 'guardian:v1:show:1')
+    const value = redis('GET', 'guardian:v1:show:1')
+    assert.deepEqual(JSON.parse(value), show)
+    assert(!value.includes('Marker'))
+  })
+  console.log('Passed disclosure scenarios', JSON.stringify(checks))
+}
+
 async function singleServerCheck() {
   await request(null, path + '/live', 401)
   await request(locked, path + '/live', 403)
@@ -166,7 +258,8 @@ async function singleServerCheck() {
 }
 
 try {
-  if (accounts) await relayCheck()
+  if (process.argv[2] === 'audit') await audit()
+  else if (accounts) await relayCheck()
   else await singleServerCheck()
 } finally {
   clearTimeout(deadline)
