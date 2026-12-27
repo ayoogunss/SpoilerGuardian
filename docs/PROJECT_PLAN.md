@@ -8,6 +8,8 @@ Day 6 merged in PR #5 and benchmarking merged in [PR #6](https://github.com/ayoo
 
 ### Public browser demo
 
+- [x] Removed the GitHub header link in Pages build `eefb7e7`. Verified the brand and episode controls on the public site at 360px and 1280px.
+
 - [x] On 2026-12-27 published the [standalone interactive demo](https://ayoogunss.github.io/SpoilerGuardian/) on GitHub Pages from `gh-pages` commit `b04ffe3`. The demo simulates tracking with sample data and shares the React app's theme. No user accounts, API requests, real posts or persistence.
 - [x] Verified the regular and demo builds, five session tests, Pages deployment success, HTTPS 200 and Chromium checks at 360px and 1280px on the public URL.
 - [ ] Full application deployment still needs a Java hosting provider and PostgreSQL. Confirm costs before provisioning. Keep the real server-side authorization and WebSocket checks. Do not use the demo as an authorization layer.

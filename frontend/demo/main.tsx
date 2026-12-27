@@ -46,7 +46,6 @@ function Demo() {
   return <>
     <header>
       <a className="brand" href="#"><img width="34" height="38" src={base + 'shield.svg'} alt="" /><span>Spoiler<em>Guardian</em></span></a>
-      <a className="source" href={repo}>GitHub</a>
     </header>
     <main>
       <section className="hero">

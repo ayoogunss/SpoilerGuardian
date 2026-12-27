@@ -1,5 +1,5 @@
-.source, .explain, .reset, .demo-info a { color: #ffbc96; text-underline-offset: 4px }
-.source, .reset { font-weight: bold; padding: 10px 0 }
+.explain, .reset, .demo-info a { color: #ffbc96; text-underline-offset: 4px }
+.reset { font-weight: bold; padding: 10px 0 }
 .hero-actions .explain { display: inline-flex; align-items: center }
 .poster { width: 100%; text-align: left }
 .poster[aria-pressed=true] { outline: 3px solid var(--orange); outline-offset: 2px }

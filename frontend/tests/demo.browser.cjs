@@ -14,6 +14,8 @@ async function test() {
       page.setDefaultTimeout(6000)
       await page.goto(process.env.DEMO_URL || 'http://127.0.0.1:18117/SpoilerGuardian/')
       await page.getByText('Try spoiler protection').click()
+      assert.equal(await page.locator('header .brand').count(), 1)
+      assert.equal(await page.locator('header a[href*="github.com"]').count(), 0)
       const buttons = page.getByRole('button', { name: 'Discuss', exact: true })
       assert.equal(await buttons.count(), 2)
       const gap = page.getByLabel('Episode 3')
