@@ -6,6 +6,7 @@
     "test": "node tests/session.test.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build demo --base=/SpoilerGuardian/ --outDir=../dist/demo --emptyOutDir",
     "preview": "vite preview"
   },
   "dependencies": {

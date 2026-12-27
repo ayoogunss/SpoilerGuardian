@@ -4,7 +4,13 @@ Build a portfolio project for Summer 2027 software engineering internships. Aim 
 
 ## Resume here
 
-Day 6 merged in [PR #5](https://github.com/ayoogunss/SpoilerGuardian/pull/5) at `fdf142c`. The active branch is `benchmark-performances`. SWE measurement checkpoint complete. Review [results and resume drafts](BENCHMARKS.md). Next, request approval for a PR into main. Day 7 classification waits for the merge and student confirmation. Ask separately before opening and merging a PR.
+Day 6 merged in PR #5 and benchmarking merged in [PR #6](https://github.com/ayoogunss/SpoilerGuardian/pull/6) at `a885b96`. The student requested publication before Day 7. The active source branch is `site-deployment`. Ask separately before opening or merging its PR. Day 7 classification still awaits confirmation.
+
+### Public browser demo
+
+- [x] On 2026-12-27 published the [standalone interactive demo](https://ayoogunss.github.io/SpoilerGuardian/) on GitHub Pages from `gh-pages` commit `b04ffe3`. The demo simulates tracking with sample data and shares the React app's theme. No user accounts, API requests, real posts or persistence.
+- [x] Verified the regular and demo builds, five session tests, Pages deployment success, HTTPS 200 and Chromium checks at 360px and 1280px on the public URL.
+- [ ] Full application deployment still needs a Java hosting provider and PostgreSQL. Confirm costs before provisioning. Keep the real server-side authorization and WebSocket checks. Do not use the demo as an authorization layer.
 
 ### Benchmark progress
 

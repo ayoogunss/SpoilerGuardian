@@ -2,6 +2,10 @@
 
 A community project for TV and anime fans to discover shows, track episodes and discuss what they have seen. The server checks viewing history before returning discussion content.
 
+[Try the interactive browser demo](https://ayoogunss.github.io/SpoilerGuardian/)
+
+Mark episode 3 watched to unlock the discussions for episodes 3 and 4. The GitHub Pages demo uses fictional shows and in-memory sample posts. Refreshing resets progress. The full application below uses Spring Boot for authentication, server-side episode checks, persistent watch history and live discussions.
+
 ## Development status
 
 Day 6 adds live updates for moderated episode discussions. React and TypeScript connect to a Java 21 Spring Boot API backed by PostgreSQL. Sign in to track individual episodes and unlock discussions. Moderators review each version before publication. Open **Discuss** on an unlocked episode. **Live** indicates an active subscription. **Refresh** remains available during reconnects.
@@ -406,3 +410,9 @@ The key design challenge is watching out of order. Watching episode 5 alone leav
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md) before making changes. Keep secrets in local configuration. Record test conditions alongside any reported performance or classification results.
+
+## Portfolio demo build
+
+Run `npm --prefix frontend ci` and `npm --prefix frontend run build:demo` from the root. The separate React entry in `frontend/demo` shares the original theme and artwork. Serve the contents of `frontend/dist/demo` at `/SpoilerGuardian/`. The GitHub Pages source is the root of the `gh-pages` branch, containing only the generated files, an empty `.nojekyll` and the bundled font license from `frontend/node_modules/@fontsource/barlow-condensed/LICENSE` as `barlow-license.txt`. The regular frontend build and API remain separate. The demo is a simulation and must never contain real private content.
+
+With Playwright configured as above, run `DEMO_URL=https://ayoogunss.github.io/SpoilerGuardian/ node frontend/tests/demo.browser.cjs` to verify both viewport sizes.

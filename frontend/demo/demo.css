@@ -1,0 +1,25 @@
+.source, .explain, .reset, .demo-info a { color: #ffbc96; text-underline-offset: 4px }
+.source, .reset { font-weight: bold; padding: 10px 0 }
+.hero-actions .explain { display: inline-flex; align-items: center }
+.poster { width: 100%; text-align: left }
+.poster[aria-pressed=true] { outline: 3px solid var(--orange); outline-offset: 2px }
+.poster[aria-pressed=true] b { background: var(--orange); color: var(--ink) }
+h3 { margin: 36px 0 10px; font-size: 1.5rem }
+.hint, .demo-info { color: var(--muted); line-height: 1.6; margin: 0 0 20px }
+.demo-info { margin: 30px 0 16px }
+.episode { border-top: 1px solid var(--border) }
+.row, .row label { display: flex; align-items: center; gap: 12px }
+.row { justify-content: space-between; padding: 10px 0 }
+.row label { cursor: pointer; min-height: 44px; font-weight: bold }
+.row input { accent-color: var(--orange); width: 21px; height: 21px; cursor: pointer }
+.row button, .row span { width: 105px; padding: 11px 0; text-align: center }
+.row span { color: var(--muted) }
+.row button { background: #432332; color: #ffc291; border-radius: 32px; font-weight: bold }
+.row button:hover { background: #623046 }
+blockquote { margin: 0 0 18px; line-height: 1.6; padding: 18px; border-radius: 8px; background: #302031 }
+blockquote strong { display: block; color: var(--pink); margin-bottom: 6px }
+@media(max-width: 480px) {
+  .hero-actions { flex-direction: column }
+  .hero-actions .primary { margin: 0 }
+  .brand { font-size: 19px }
+}
